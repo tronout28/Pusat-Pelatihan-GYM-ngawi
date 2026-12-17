@@ -22,20 +22,28 @@ public class QueueController {
     private final KelasService kelasService;
     private final QueueView view;
 
+    // I.S. : queueService tidak null, view boleh null
+    // F.S. : QueueController terbentuk
     public QueueController(QueueService queueService, QueueView view) {
         this.queueService = Objects.requireNonNull(queueService, "QueueService tidak boleh null");
         this.kelasService = queueService.getKelasService();
         this.view = view != null ? view : new QueueView();
     }
 
+    // I.S. : controller terdefinisi
+    // F.S. : mengembalikan QueueService
     public QueueService getQueueService() {
         return queueService;
     }
 
+    // I.S. : controller terdefinisi
+    // F.S. : mengembalikan QueueView
     public QueueView getView() {
         return view;
     }
 
+    // I.S. : queueService dan view terdefinisi
+    // F.S. : menu antrean berjalan hingga pengguna memilih 0
     public void jalankan() {
         boolean berjalan = true;
         while (berjalan) {
@@ -45,6 +53,8 @@ public class QueueController {
         }
     }
 
+    // I.S. : pilihan terdefinisi
+    // F.S. : aksi sesuai pilihan dijalankan; mengembalikan false jika pilihan 0
     public boolean prosesPilihan(int pilihan) {
         try {
             switch (pilihan) {
@@ -52,18 +62,15 @@ public class QueueController {
                     handleDaftarkanAtauAntre();
                     break;
                 case 2:
-                    handleLihatAntreanKelas();
+                    handleLihatAntrean();
                     break;
                 case 3:
-                    handleLihatRingkasanSemua();
-                    break;
-                case 4:
                     handleLihatBerikutnya();
                     break;
-                case 5:
+                case 4:
                     handlePromosikanAntrean();
                     break;
-                case 6:
+                case 5:
                     handleBatalkanAntrean();
                     break;
                 case 0:
@@ -95,8 +102,13 @@ public class QueueController {
         }
     }
 
-    private void handleLihatAntreanKelas() {
-        String idKelas = view.bacaString("Masukkan ID Kelas: ");
+    private void handleLihatAntrean() {
+        String idKelas = view.bacaString("Masukkan ID Kelas (Enter untuk ringkasan semua): ");
+        if (idKelas.isEmpty() || "semua".equalsIgnoreCase(idKelas)) {
+            Map<Kelas, List<NodeQueue>> semua = queueService.getSemuaAntreanPerKelas();
+            view.tampilkanRingkasanSemuaAntrean(semua, kelasService);
+            return;
+        }
         Kelas kelas = kelasService.cariKelas(idKelas);
         if (kelas == null) {
             view.tampilkanError("Kelas dengan ID '" + idKelas + "' tidak ditemukan.");
@@ -106,11 +118,6 @@ public class QueueController {
         int peserta = kelasService.hitungPesertaKelas(kelas.getId());
         List<NodeQueue> daftar = queueService.getDaftarAntrean(kelas.getId());
         view.tampilkanDaftarAntreanKelas(info, peserta, daftar);
-    }
-
-    private void handleLihatRingkasanSemua() {
-        Map<Kelas, List<NodeQueue>> semua = queueService.getSemuaAntreanPerKelas();
-        view.tampilkanRingkasanSemuaAntrean(semua, kelasService);
     }
 
     private void handleLihatBerikutnya() {

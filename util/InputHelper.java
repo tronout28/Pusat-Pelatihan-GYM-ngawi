@@ -11,70 +11,106 @@ public class InputHelper {
 
     private final Scanner scanner;
 
+    // I.S. : -
+    // F.S. : InputHelper terbentuk dengan Scanner dari System.in
     public InputHelper() {
         this(new Scanner(System.in));
     }
 
+    // I.S. : scanner boleh null
+    // F.S. : InputHelper terbentuk dengan scanner yang diberikan (atau System.in jika null)
     public InputHelper(Scanner scanner) {
         this.scanner = scanner != null ? scanner : new Scanner(System.in);
     }
 
+    // I.S. : InputHelper terdefinisi
+    // F.S. : mengembalikan objek Scanner
     public Scanner getScanner() {
         return scanner;
     }
 
+    // I.S. : prompt terdefinisi
+    // F.S. : prompt tercetak dan mengembalikan teks input ter-trim
     public String bacaString(String prompt) {
         System.out.print(prompt);
-        if (!scanner.hasNextLine()) {
-            return "";
+        String hasil = "";
+        if (scanner.hasNextLine()) {
+            hasil = scanner.nextLine().trim();
         }
-        return scanner.nextLine().trim();
+        return hasil;
     }
 
+    // I.S. : prompt terdefinisi
+    // F.S. : mengulang sampai input tidak kosong, lalu mengembalikan teksnya
     public String bacaStringWajib(String prompt) {
-        while (true) {
-            String input = bacaString(prompt);
-            if (!input.isEmpty()) {
-                return input;
+        String hasil = "";
+        boolean valid = false;
+        while (!valid) {
+            hasil = bacaString(prompt);
+            if (!hasil.isEmpty()) {
+                valid = true;
+            } else {
+                cetakError("Input tidak boleh kosong.");
             }
-            cetakError("Input tidak boleh kosong.");
         }
+        return hasil;
     }
 
+    // I.S. : prompt terdefinisi
+    // F.S. : mengulang sampai pengguna mengetik angka bulat, lalu mengembalikan nilainya
     public int bacaInt(String prompt) {
-        while (true) {
+        int hasil = 0;
+        boolean valid = false;
+        while (!valid) {
             String input = bacaString(prompt);
             try {
-                return Integer.parseInt(input);
+                hasil = Integer.parseInt(input);
+                valid = true;
             } catch (NumberFormatException e) {
                 cetakError("Input harus berupa angka bulat.");
             }
         }
+        return hasil;
     }
 
+    // I.S. : prompt, min, dan max terdefinisi (min <= max)
+    // F.S. : mengembalikan angka bulat dalam rentang [min, max]
     public int bacaIntRentang(String prompt, int min, int max) {
-        while (true) {
-            int nilai = bacaInt(prompt);
+        int nilai = 0;
+        boolean valid = false;
+        while (!valid) {
+            nilai = bacaInt(prompt);
             if (nilai >= min && nilai <= max) {
-                return nilai;
+                valid = true;
+            } else {
+                cetakError("Pilihan harus antara " + min + " sampai " + max + ".");
             }
-            cetakError("Pilihan harus antara " + min + " sampai " + max + ".");
         }
+        return nilai;
     }
 
+    // I.S. : prompt terdefinisi
+    // F.S. : mengembalikan true jika pengguna menjawab y/ya, false jika n/tidak
     public boolean bacaKonfirmasi(String prompt) {
-        while (true) {
+        boolean hasil = false;
+        boolean valid = false;
+        while (!valid) {
             String jawab = bacaString(prompt + " (y/n): ");
             if (jawab.equalsIgnoreCase("y") || jawab.equalsIgnoreCase("ya")) {
-                return true;
+                hasil = true;
+                valid = true;
+            } else if (jawab.equalsIgnoreCase("n") || jawab.equalsIgnoreCase("tidak")) {
+                hasil = false;
+                valid = true;
+            } else {
+                cetakError("Masukkan 'y' atau 'n'.");
             }
-            if (jawab.equalsIgnoreCase("n") || jawab.equalsIgnoreCase("tidak")) {
-                return false;
-            }
-            cetakError("Masukkan 'y' atau 'n'.");
         }
+        return hasil;
     }
 
+    // I.S. : -
+    // F.S. : menunggu pengguna menekan Enter
     public void jedaEnter() {
         System.out.print("\nTekan [Enter] untuk melanjutkan...");
         if (scanner.hasNextLine()) {

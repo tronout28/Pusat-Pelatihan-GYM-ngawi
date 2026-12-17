@@ -60,6 +60,8 @@ public class MenuController {
         this.laporanService = Objects.requireNonNull(laporanService, "LaporanService tidak boleh null");
     }
 
+    // I.S. : view dan controller/service terdefinisi
+    // F.S. : menu utama berjalan hingga pengguna memilih 0
     public void jalankan() {
         view.tampilkanBannerSelamatDatang();
         boolean berjalan = true;
@@ -70,6 +72,8 @@ public class MenuController {
         }
     }
 
+    // I.S. : pilihan terdefinisi
+    // F.S. : menavigasi ke sub-menu sesuai pilihan; mengembalikan false jika pilihan 0
     public boolean prosesPilihanUtama(int pilihan) {
         switch (pilihan) {
             case 1:
@@ -94,6 +98,8 @@ public class MenuController {
         return true;
     }
 
+    // I.S. : view dan laporanService terdefinisi
+    // F.S. : sub-menu laporan berjalan hingga pengguna memilih 0
     public void jalankanMenuLaporan() {
         boolean berjalan = true;
         while (berjalan) {
@@ -103,18 +109,17 @@ public class MenuController {
         }
     }
 
+    // I.S. : pilihan terdefinisi
+    // F.S. : menampilkan laporan sesuai pilihan; mengembalikan false jika pilihan 0
     public boolean prosesPilihanLaporan(int pilihan) {
         switch (pilihan) {
             case 1:
-                view.tampilkanLaporan("LAPORAN RINGKAS GYM", laporanService.generateLaporanRingkas());
+                view.tampilkanLaporan("RINGKASAN GYM, OKUPANSI KELAS & ANTREAN",
+                        laporanService.generateLaporanRingkasDanOkupansi());
                 break;
             case 2:
                 view.tampilkanLaporan("LAPORAN INSTRUKTUR & PESERTA TERBANYAK",
                         laporanService.generateLaporanInstruktur());
-                break;
-            case 3:
-                view.tampilkanLaporan("LAPORAN OKUPANSI KELAS & ANTREAN",
-                        laporanService.generateLaporanOkupansiKelas());
                 break;
             case 0:
                 return false;

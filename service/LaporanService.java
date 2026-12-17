@@ -77,28 +77,28 @@ public class LaporanService {
     private final MemberRepository memberRepository;
     private final QueueService queueService;
 
+    // I.S. : kelasService terdefinisi, memberRepository dan queueService boleh null
+    // F.S. : LaporanService terbentuk
     public LaporanService(KelasService kelasService, MemberRepository memberRepository, QueueService queueService) {
         this.kelasService = Objects.requireNonNull(kelasService, "KelasService tidak boleh null");
         this.memberRepository = memberRepository;
         this.queueService = queueService;
     }
 
-    /**
-     * Mengembalikan rekap seluruh instruktur diurutkan dari total peserta terbanyak.
-     */
+    // I.S. : kelasService terdefinisi
+    // F.S. : mengembalikan rekap seluruh instruktur terurut dari total peserta terbanyak
     public List<StatistikInstruktur> getRekapInstruktur() {
         Map<String, AccumulatorInstruktur> map = new LinkedHashMap<>();
 
         for (InfoJadwal info : kelasService.getSemuaInfoJadwal()) {
             String namaInstruktur = info.getInstruktur();
-            if (namaInstruktur == null || namaInstruktur.trim().isEmpty() || "-".equals(namaInstruktur.trim())) {
-                continue;
+            if (namaInstruktur != null && !namaInstruktur.trim().isEmpty() && !"-".equals(namaInstruktur.trim())) {
+                String key = namaInstruktur.trim().toLowerCase();
+                AccumulatorInstruktur acc = map.computeIfAbsent(key, k -> new AccumulatorInstruktur(namaInstruktur.trim()));
+                Kelas kelas = info.getKelas();
+                int peserta = kelasService.hitungPesertaKelas(kelas.getId());
+                acc.tambahKelas(kelas.getId(), kelas.getNama(), peserta, kelas.getKapasitas());
             }
-            String key = namaInstruktur.trim().toLowerCase();
-            AccumulatorInstruktur acc = map.computeIfAbsent(key, k -> new AccumulatorInstruktur(namaInstruktur.trim()));
-            Kelas kelas = info.getKelas();
-            int peserta = kelasService.hitungPesertaKelas(kelas.getId());
-            acc.tambahKelas(kelas.getId(), kelas.getNama(), peserta, kelas.getKapasitas());
         }
 
         List<StatistikInstruktur> hasil = new ArrayList<>();
@@ -114,32 +114,28 @@ public class LaporanService {
         return hasil;
     }
 
-    /**
-     * Mengembalikan satu instruktur dengan total peserta terbanyak.
-     */
+    // I.S. : kelasService terdefinisi
+    // F.S. : mengembalikan satu instruktur dengan total peserta terbanyak
     public Optional<StatistikInstruktur> getInstrukturPesertaTerbanyak() {
         List<StatistikInstruktur> rekap = getRekapInstruktur();
-        if (rekap.isEmpty()) {
-            return Optional.empty();
+        Optional<StatistikInstruktur> hasil = Optional.empty();
+        if (!rekap.isEmpty()) {
+            hasil = Optional.of(rekap.get(0));
         }
-        return Optional.of(rekap.get(0));
+        return hasil;
     }
 
-    /**
-     * Mengembalikan daftar instruktur dengan total peserta terbanyak (mendukung kondisi seri/tie).
-     */
+    // I.S. : kelasService terdefinisi
+    // F.S. : mengembalikan daftar instruktur dengan total peserta terbanyak (termasuk kondisi seri)
     public List<StatistikInstruktur> getDaftarInstrukturPesertaTerbanyak() {
         List<StatistikInstruktur> rekap = getRekapInstruktur();
         List<StatistikInstruktur> teratas = new ArrayList<>();
-        if (rekap.isEmpty()) {
-            return teratas;
-        }
-        int maksPeserta = rekap.get(0).getTotalPeserta();
-        for (StatistikInstruktur stat : rekap) {
-            if (stat.getTotalPeserta() == maksPeserta) {
-                teratas.add(stat);
-            } else {
-                break;
+        if (!rekap.isEmpty()) {
+            int maksPeserta = rekap.get(0).getTotalPeserta();
+            int i = 0;
+            while (i < rekap.size() && rekap.get(i).getTotalPeserta() == maksPeserta) {
+                teratas.add(rekap.get(i));
+                i++;
             }
         }
         return teratas;
@@ -295,6 +291,17 @@ public class LaporanService {
         } else {
             sb.append("Instruktur Terfavorit      : -\n");
         }
+        return sb.toString();
+    }
+
+    /**
+     * Menghasilkan laporan gabungan ringkasan sistem gym beserta okupansi kelas dan antrean.
+     */
+    public String generateLaporanRingkasDanOkupansi() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(generateLaporanRingkas());
+        sb.append("\n>>> OKUPANSI KELAS & ANTREAN <<<\n");
+        sb.append(generateLaporanOkupansiKelas());
         return sb.toString();
     }
 

@@ -40,6 +40,8 @@ public class KelasService {
         private final String jam;
         private final String instruktur;
 
+        // I.S. : kelas tidak null, hari, jam, instruktur terdefinisi
+        // F.S. : objek InfoJadwal terbentuk
         public InfoJadwal(Kelas kelas, String hari, String jam, String instruktur) {
             this.kelas = Objects.requireNonNull(kelas, "Kelas tidak boleh null");
             this.hari = hari;
@@ -75,14 +77,20 @@ public class KelasService {
     private QueueService queueService;
     private IRepositoryMember memberRepository;
 
+    // I.S. : -
+    // F.S. : KelasService terbentuk dengan repository baru dan data awal terisi
     public KelasService() {
         this(new KelasRepository(), true);
     }
 
+    // I.S. : repository boleh null
+    // F.S. : KelasService terbentuk tanpa seed data awal
     public KelasService(KelasRepository repository) {
         this(repository, false);
     }
 
+    // I.S. : repository boleh null, seedDataAwal terdefinisi
+    // F.S. : KelasService terbentuk dan terisi data awal jika seedDataAwal true
     public KelasService(KelasRepository repository, boolean seedDataAwal) {
         this.repository = repository != null ? repository : new KelasRepository();
         if (seedDataAwal) {
@@ -90,29 +98,38 @@ public class KelasService {
         }
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan KelasRepository yang digunakan
     public KelasRepository getRepository() {
         return repository;
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : queueService terpasang pada KelasService
     public void setQueueService(QueueService queueService) {
         this.queueService = queueService;
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan QueueService yang terhubung
     public QueueService getQueueService() {
         return queueService;
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : memberRepository terpasang untuk sinkronisasi MLL <-> BST
     public void setMemberRepository(IRepositoryMember memberRepository) {
         this.memberRepository = memberRepository;
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan memberRepository yang terhubung
     public IRepositoryMember getMemberRepository() {
         return memberRepository;
     }
 
-    /**
-     * Mengisi data awal kelas dan contoh member untuk Pusat Pelatihan GYM Ngawi.
-     */
+    // I.S. : service terdefinisi dan repository siap diisi
+    // F.S. : data awal kelas, member, dan relasi pendaftaran terisi ke MLL dan BST
     public void inisialisasiDataAwal() {
         tambahKelas("KLS01", "Yoga Morning", "Senin", "07:00 - 08:00", "Coach Sari", 15);
         tambahKelas("KLS02", "HIIT Cardio", "Senin", "17:00 - 18:00", "Coach Budi", 20);
@@ -136,9 +153,11 @@ public class KelasService {
     }
 
     // =========================================================================
-    // MANAJEMEN DATA KELAS (PARENT)
+    // MANAJEMEN DATA KELAS (CHILD)
     // =========================================================================
 
+    // I.S. : data kelas valid dan idKelas belum terdaftar
+    // F.S. : entitas Kelas dibuat dengan atribut jadwal dan ditambahkan ke MLL sebagai Child
     public InfoJadwal tambahKelas(String idKelas, String namaKelas, String hari, String jam,
                                   String instruktur, int kapasitas) {
         String id = wajibIsi(idKelas, "ID Kelas");
@@ -153,10 +172,12 @@ public class KelasService {
             throw new IllegalArgumentException("ID Kelas '" + id + "' sudah terdaftar.");
         }
 
-        Kelas kelasBaru = new Kelas(id, nama, kapasitas);
+        Kelas kelasBaru = new Kelas(id, nama, hariNormal, jamNormal, namaInstruktur, kapasitas);
         return simpanKelasDenganJadwal(kelasBaru, hariNormal, jamNormal, namaInstruktur);
     }
 
+    // I.S. : kelas tidak null dan belum terdaftar di MLL
+    // F.S. : kelas ditambahkan ke MLL sebagai Child dan jadwalnya dicatat
     public InfoJadwal tambahKelas(Kelas kelas, String hari, String jam, String instruktur) {
         Objects.requireNonNull(kelas, "Kelas tidak boleh null");
         String hariNormal = normalisasiHari(hari);
@@ -175,11 +196,15 @@ public class KelasService {
         return info;
     }
 
+    // I.S. : idKelas tidak kosong
+    // F.S. : mengembalikan Kelas sesuai idKelas atau null jika tidak ditemukan
     public Kelas cariKelas(String idKelas) {
         String id = wajibIsi(idKelas, "ID Kelas");
         return repository.cariKelas(id);
     }
 
+    // I.S. : idKelas tidak kosong
+    // F.S. : mengembalikan InfoJadwal milik kelas (dari map jadwal atau atribut Kelas)
     public InfoJadwal getInfoJadwal(String idKelas) {
         String id = wajibIsi(idKelas, "ID Kelas");
         InfoJadwal info = jadwalByIdKelas.get(id.toLowerCase());
@@ -187,9 +212,14 @@ public class KelasService {
             return info;
         }
         Kelas kelas = repository.cariKelas(id);
-        return kelas != null ? new InfoJadwal(kelas, "-", "-", "-") : null;
+        if (kelas != null) {
+            info = new InfoJadwal(kelas, kelas.getHari(), kelas.getJam(), kelas.getInstruktur());
+        }
+        return info;
     }
 
+    // I.S. : idKelas terdaftar di repository
+    // F.S. : kelas, relasi anggotanya, dan antreannya dihapus dari MLL serta entitas Member
     public boolean hapusKelas(String idKelas) {
         String id = wajibIsi(idKelas, "ID Kelas");
         Kelas kelas = repository.cariKelas(id);
@@ -206,22 +236,30 @@ public class KelasService {
         return repository.hapusKelas(id);
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan daftar seluruh kelas terurut berdasarkan ID kelas
     public List<Kelas> getSemuaKelas() {
-        return repository.getSemuaKelas();
+        List<Kelas> daftar = new ArrayList<>(repository.getSemuaKelas());
+        daftar.sort(Comparator.comparing(Kelas::getId, String.CASE_INSENSITIVE_ORDER));
+        return daftar;
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan daftar InfoJadwal seluruh kelas terurut berdasarkan ID kelas
     public List<InfoJadwal> getSemuaInfoJadwal() {
         List<InfoJadwal> hasil = new ArrayList<>();
-        for (Kelas kelas : repository.getSemuaKelas()) {
+        for (Kelas kelas : getSemuaKelas()) {
             hasil.add(getInfoJadwal(kelas.getId()));
         }
         return hasil;
     }
 
+    // I.S. : hari valid (Senin..Minggu)
+    // F.S. : mengembalikan daftar kelas pada hari tersebut terurut berdasarkan jam
     public List<InfoJadwal> getKelasPerHari(String hari) {
         String hariNormal = normalisasiHari(hari);
         List<InfoJadwal> hasil = new ArrayList<>();
-        for (Kelas kelas : repository.getSemuaKelas()) {
+        for (Kelas kelas : getSemuaKelas()) {
             InfoJadwal info = getInfoJadwal(kelas.getId());
             if (info != null && info.getHari().equalsIgnoreCase(hariNormal)) {
                 hasil.add(info);
@@ -232,9 +270,11 @@ public class KelasService {
     }
 
     // =========================================================================
-    // MANAJEMEN DATA MEMBER (CHILD)
+    // MANAJEMEN DATA MEMBER (PARENT)
     // =========================================================================
 
+    // I.S. : data member valid dan idMember belum terdaftar
+    // F.S. : member baru ditambahkan ke MLL (sebagai Parent) dan disinkronkan ke BST
     public Member tambahMember(String idMember, String namaMember, String tipePaket) {
         String id = wajibIsi(idMember, "ID Member");
         String nama = wajibIsi(namaMember, "Nama Member");
@@ -249,6 +289,8 @@ public class KelasService {
         return memberBaru;
     }
 
+    // I.S. : member tidak null dan belum terdaftar
+    // F.S. : member ditambahkan ke MLL (sebagai Parent) dan disinkronkan ke BST
     public Member tambahMember(Member member) {
         Objects.requireNonNull(member, "Member tidak boleh null");
         if (repository.cariMember(member.getId()) != null) {
@@ -259,9 +301,8 @@ public class KelasService {
         return member;
     }
 
-    /**
-     * Sinkronisasi internal: menambahkan member dari BST ke MLL tanpa memicu balik ke BST.
-     */
+    // I.S. : member terdefinisi
+    // F.S. : member disinkronkan ke MLL tanpa memicu insert ulang ke BST
     public void sinkronTambahMemberKeMll(Member member) {
         if (member != null && repository.cariMember(member.getId()) == null) {
             repository.tambahMember(member);
@@ -274,20 +315,22 @@ public class KelasService {
         }
     }
 
+    // I.S. : idMember tidak kosong
+    // F.S. : mengembalikan Member atau null jika tidak ditemukan
     public Member cariMember(String idMember) {
         String id = wajibIsi(idMember, "ID Member");
         return repository.cariMember(id);
     }
 
+    // I.S. : idMember terdaftar
+    // F.S. : member dihapus beserta relasinya dan antrean kelas dipromosikan
     public boolean hapusMember(String idMember) {
         hapusMemberDanPromosi(idMember);
         return true;
     }
 
-    /**
-     * Menghapus member dari MLL, BST, antrean tunggu, dan mempromosikan member antrean
-     * ke kelas-kelas yang ditinggalkan.
-     */
+    // I.S. : idMember terdaftar
+    // F.S. : member dihapus dari MLL, BST, dan antrean; kursi kosong diisi otomatis dari antrean
     public List<PromosiInfo> hapusMemberDanPromosi(String idMember) {
         String id = wajibIsi(idMember, "ID Member");
         Member member = repository.cariMember(id);
@@ -303,35 +346,35 @@ public class KelasService {
         if (memberRepository instanceof MemberRepository) {
             ((MemberRepository) memberRepository).hapusById(member.getId());
         }
+        List<PromosiInfo> promosi = new ArrayList<>();
         if (queueService != null) {
-            return queueService.promosikanUntukKelas(kelasTerkait);
+            promosi = queueService.promosikanUntukKelas(kelasTerkait);
         }
-        return new ArrayList<>();
+        return promosi;
     }
 
-    /**
-     * Menangani penonaktifan member: menghapus relasi MLL, menghapus dari antrean tunggu,
-     * dan otomatis melakukan dequeue dari antrean untuk setiap kursi kelas yang kosong.
-     */
+    // I.S. : idMember tidak kosong
+    // F.S. : relasi MLL dan antrean milik member nonaktif dibersihkan dan kursi kosong dipromosikan
     public List<PromosiInfo> tanganiMemberNonaktif(String idMember) {
         String id = wajibIsi(idMember, "ID Member");
         Member member = repository.cariMember(id);
+        List<PromosiInfo> promosi = new ArrayList<>();
         if (member == null) {
             if (queueService != null) {
                 queueService.hapusMemberDariSemuaAntrean(id);
             }
-            return new ArrayList<>();
+        } else {
+            List<Kelas> kelasTerkait = kumpulkanKelasMember(member);
+            for (Kelas kelas : kelasTerkait) {
+                repository.hapusRelasi(kelas.getId(), member.getId());
+                kelas.hapusAnggota(member);
+            }
+            if (queueService != null) {
+                queueService.hapusMemberDariSemuaAntrean(member.getId());
+                promosi = queueService.promosikanUntukKelas(kelasTerkait);
+            }
         }
-        List<Kelas> kelasTerkait = kumpulkanKelasMember(member);
-        for (Kelas kelas : kelasTerkait) {
-            repository.hapusRelasi(kelas.getId(), member.getId());
-            kelas.hapusAnggota(member);
-        }
-        if (queueService != null) {
-            queueService.hapusMemberDariSemuaAntrean(member.getId());
-            return queueService.promosikanUntukKelas(kelasTerkait);
-        }
-        return new ArrayList<>();
+        return promosi;
     }
 
     private List<Kelas> kumpulkanKelasMember(Member member) {
@@ -345,29 +388,34 @@ public class KelasService {
         return new ArrayList<>(unik.values());
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan daftar seluruh Member pada MLL
     public List<Member> getSemuaMember() {
         return repository.getSemuaMember();
     }
 
     private Member buatMemberSesuaiPaket(String id, String nama, String tipePaket) {
+        Member hasil = null;
         if ("Reguler".equalsIgnoreCase(tipePaket)) {
-            return new MemberReguler(id, nama);
+            hasil = new MemberReguler(id, nama);
+        } else if ("VIP".equalsIgnoreCase(tipePaket)) {
+            hasil = new MemberVIP(id, nama);
+        } else if ("Premium".equalsIgnoreCase(tipePaket)) {
+            hasil = new MemberPremium(id, nama);
+        } else {
+            throw new IllegalArgumentException(
+                    "Tipe paket '" + tipePaket + "' tidak valid. Gunakan: Reguler, VIP, atau Premium."
+            );
         }
-        if ("VIP".equalsIgnoreCase(tipePaket)) {
-            return new MemberVIP(id, nama);
-        }
-        if ("Premium".equalsIgnoreCase(tipePaket)) {
-            return new MemberPremium(id, nama);
-        }
-        throw new IllegalArgumentException(
-                "Tipe paket '" + tipePaket + "' tidak valid. Gunakan: Reguler, VIP, atau Premium."
-        );
+        return hasil;
     }
 
     // =========================================================================
-    // MANAJEMEN RELASI KELAS <-> MEMBER
+    // MANAJEMEN RELASI MEMBER (PARENT) <-> KELAS (CHILD)
     // =========================================================================
 
+    // I.S. : idKelas dan idMember valid, member aktif, belum penuh, dan belum melebihi batas paket
+    // F.S. : relasi Member -> Kelas tercatat di MLL dan entitas Kelas/Member tersinkron
     public void daftarkanMemberKeKelas(String idKelas, String idMember) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         String memberId = wajibIsi(idMember, "ID Member");
@@ -380,7 +428,7 @@ public class KelasService {
         if (member == null) {
             throw new IllegalArgumentException("Member dengan ID '" + memberId + "' tidak ditemukan.");
         }
-        if (!member.isAktif()) {
+        if (!member.isAktif() || member.getMasaAktifHari() <= 0) {
             throw new IllegalStateException("Member '" + member.getNama() + "' tidak aktif.");
         }
         if (repository.cekRelasi(kelasId, memberId)) {
@@ -390,7 +438,9 @@ public class KelasService {
         }
 
         KebijakanPaket kebijakan = member.getKebijakanPaket();
-        if (kebijakan != null && repository.hitungKelasMember(memberId) >= kebijakan.getBatasKelas()) {
+        if (kebijakan != null
+                && kebijakan.getBatasKelas() < Integer.MAX_VALUE
+                && repository.hitungKelasMember(memberId) >= kebijakan.getBatasKelas()) {
             throw new IllegalStateException(
                     "Batas kelas untuk paket " + kebijakan.getNamaPaket()
                             + " (" + kebijakan.getBatasKelas() + " kelas) sudah tercapai."
@@ -414,18 +464,27 @@ public class KelasService {
         }
     }
 
+    // I.S. : idKelas dan idMember valid
+    // F.S. : member terdaftar langsung ke kelas atau masuk antrean prioritas jika penuh
     public HasilPendaftaran daftarkanAtauAntre(String idKelas, String idMember) {
+        HasilPendaftaran hasil;
         if (queueService != null) {
-            return queueService.daftarkanAtauAntre(idKelas, idMember);
+            hasil = queueService.daftarkanAtauAntre(idKelas, idMember);
+        } else {
+            daftarkanMemberKeKelas(idKelas, idMember);
+            hasil = new HasilPendaftaran(true, 0, cariKelas(idKelas), cariMember(idMember));
         }
-        daftarkanMemberKeKelas(idKelas, idMember);
-        return new HasilPendaftaran(true, 0, cariKelas(idKelas), cariMember(idMember));
+        return hasil;
     }
 
+    // I.S. : idKelas dan idMember terdaftar dan saling berelasi
+    // F.S. : pendaftaran dibatalkan dan antrean teratas dipromosikan jika tersedia
     public void batalkanPendaftaran(String idKelas, String idMember) {
         batalkanPendaftaranDanPromosi(idKelas, idMember);
     }
 
+    // I.S. : idKelas dan idMember terdaftar dan saling berelasi
+    // F.S. : relasi dihapus dan mengembalikan Optional berisi member hasil promosi antrean
     public Optional<Member> batalkanPendaftaranDanPromosi(String idKelas, String idMember) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         String memberId = wajibIsi(idMember, "ID Member");
@@ -447,18 +506,23 @@ public class KelasService {
         repository.hapusRelasi(kelasId, memberId);
         kelas.hapusAnggota(member);
 
+        Optional<Member> pengganti = Optional.empty();
         if (queueService != null) {
-            return queueService.promosikanDariAntrean(kelas.getId());
+            pengganti = queueService.promosikanDariAntrean(kelas.getId());
         }
-        return Optional.empty();
+        return pengganti;
     }
 
+    // I.S. : idKelas dan idMember tidak kosong
+    // F.S. : mengembalikan true jika member terdaftar di kelas tersebut
     public boolean cekMemberTerdaftarDiKelas(String idKelas, String idMember) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         String memberId = wajibIsi(idMember, "ID Member");
         return repository.cekRelasi(kelasId, memberId);
     }
 
+    // I.S. : idKelas terdaftar
+    // F.S. : mengembalikan daftar Member yang terdaftar pada kelas
     public List<Member> getPesertaKelas(String idKelas) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         if (repository.cariKelas(kelasId) == null) {
@@ -471,10 +535,8 @@ public class KelasService {
     // FITUR JADWAL KELAS PER HARI UNTUK SEORANG MEMBER
     // =========================================================================
 
-    /**
-     * Mengambil daftar kelas yang diikuti seorang member pada hari tertentu,
-     * terurut berdasarkan jam kelas.
-     */
+    // I.S. : idMember terdaftar dan hari valid (Senin..Minggu)
+    // F.S. : mengembalikan daftar InfoJadwal kelas member pada hari tersebut terurut jam
     public List<InfoJadwal> getJadwalMemberPerHari(String idMember, String hari) {
         String memberId = wajibIsi(idMember, "ID Member");
         if (repository.cariMember(memberId) == null) {
@@ -494,9 +556,8 @@ public class KelasService {
         return jadwalHari;
     }
 
-    /**
-     * Mengambil rekap jadwal kelas seorang member per hari dalam satu minggu (Senin - Minggu).
-     */
+    // I.S. : idMember terdaftar
+    // F.S. : mengembalikan peta jadwal mingguan (Senin..Minggu) member terurut jam
     public Map<String, List<InfoJadwal>> getJadwalMingguanMember(String idMember) {
         String memberId = wajibIsi(idMember, "ID Member");
         if (repository.cariMember(memberId) == null) {
@@ -525,31 +586,45 @@ public class KelasService {
     // STATISTIK & TAMPILAN DUA ARAH
     // =========================================================================
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan jumlah kelas di MLL
     public int hitungJumlahKelas() {
         return repository.hitungJumlahKelas();
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan jumlah member di MLL
     public int hitungJumlahMember() {
         return repository.hitungJumlahMember();
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan jumlah relasi di MLL
     public int hitungJumlahRelasi() {
         return repository.hitungJumlahRelasi();
     }
 
+    // I.S. : idKelas tidak kosong
+    // F.S. : mengembalikan jumlah peserta pada kelas
     public int hitungPesertaKelas(String idKelas) {
         return repository.hitungPesertaKelas(wajibIsi(idKelas, "ID Kelas"));
     }
 
+    // I.S. : idMember tidak kosong
+    // F.S. : mengembalikan jumlah kelas yang diikuti member
     public int hitungKelasMember(String idMember) {
         return repository.hitungKelasMember(wajibIsi(idMember, "ID Member"));
     }
 
-    public String formatTampilanDuaArahKelasKeMember() {
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan format teks relasi Member (Parent) -> Kelas (Child)
+    public String formatTampilanDuaArahMemberKeKelas() {
         return repository.formatParentKeChild();
     }
 
-    public String formatTampilanDuaArahMemberKeKelas() {
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan format teks relasi Kelas (Child) -> Member (Parent)
+    public String formatTampilanDuaArahKelasKeMember() {
         return repository.formatChildKeParent();
     }
 
@@ -557,16 +632,25 @@ public class KelasService {
     // HELPER VALIDASI
     // =========================================================================
 
+    // I.S. : hari tidak kosong
+    // F.S. : mengembalikan nama hari baku (Senin..Minggu), atau melempar IllegalArgumentException
     public static String normalisasiHari(String hari) {
         String input = wajibIsi(hari, "Hari");
-        for (String valid : DAFTAR_HARI) {
-            if (valid.equalsIgnoreCase(input)) {
-                return valid;
+        String hasil = null;
+        int i = 0;
+        while (i < DAFTAR_HARI.size() && hasil == null) {
+            if (DAFTAR_HARI.get(i).equalsIgnoreCase(input)) {
+                hasil = DAFTAR_HARI.get(i);
+            } else {
+                i++;
             }
         }
-        throw new IllegalArgumentException(
-                "Hari '" + input + "' tidak valid. Gunakan: Senin, Selasa, Rabu, Kamis, Jumat, Sabtu, atau Minggu."
-        );
+        if (hasil == null) {
+            throw new IllegalArgumentException(
+                    "Hari '" + input + "' tidak valid. Gunakan: Senin, Selasa, Rabu, Kamis, Jumat, Sabtu, atau Minggu."
+            );
+        }
+        return hasil;
     }
 
     private static String wajibIsi(String value, String namaField) {
