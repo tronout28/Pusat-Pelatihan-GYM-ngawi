@@ -1,85 +1,57 @@
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import model.Interface.IAntrean;
-import model.Interface.IRepositoryMember;
-import model.entity.Kelas;
-import model.entity.Member;
-import model.entity.MemberReguler;
+import controller.KelasController;
+import controller.MemberController;
+import controller.MenuController;
+import controller.QueueController;
+import java.util.Scanner;
+import repository.KelasRepository;
+import repository.MemberRepository;
+import service.KelasService;
+import service.LaporanService;
 import service.MemberService;
+import service.QueueService;
+import util.InputHelper;
+import view.KelasView;
+import view.MemberView;
+import view.MenuUtamaView;
+import view.QueueView;
 
+/**
+ * Titik masuk utama aplikasi konsol Pusat Pelatihan GYM Ngawi.
+ */
 public class Main {
 
     public static void main(String[] args) {
-        IRepositoryMember repositoryMember = new InMemoryMemberRepository();
-        IAntrean antrean = new InMemoryAntrean();
-        MemberService memberService = new MemberService(repositoryMember);
+        Scanner scanner = new Scanner(System.in);
+        InputHelper inputHelper = new InputHelper(scanner);
 
-        Member contohMember = new MemberReguler("M001", "Contoh Member");
-        Kelas contohKelas = new Kelas("K001", "Kebugaran Dasar", 20);
-        memberService.daftarkanMember(contohMember);
-        memberService.daftarkanKeKelas(contohMember.getId(), contohKelas);
-        antrean.masukkan(contohMember);
+        // Inisialisasi repository & service (BST Member + MLL Kelas + Priority Queue Antrean)
+        MemberRepository memberRepository = new MemberRepository();
+        MemberService memberService = new MemberService(memberRepository);
 
-        System.out.println("Member terdaftar: " + repositoryMember.ambilSemua().size());
-        System.out.println("Peserta kelas " + contohKelas.getNama() + ": " + contohKelas.getJumlahAnggota());
-        System.out.println("Antrean: " + antrean.ukuran());
-    }
+        KelasRepository kelasRepository = new KelasRepository();
+        KelasService kelasService = new KelasService(kelasRepository, false);
 
-    private static final class InMemoryMemberRepository implements IRepositoryMember {
+        // Hubungkan sinkronisasi BST <-> MLL dan antrean otomatis
+        kelasService.setMemberRepository(memberRepository);
+        memberService.setKelasService(kelasService);
+        QueueService queueService = new QueueService(kelasService);
 
-        private final Map<String, Member> membersById = new HashMap<>();
+        // Isi data awal kelas & member ke MLL dan BST sekaligus
+        kelasService.inisialisasiDataAwal();
 
-        @Override
-        public void simpan(Member member) {
-            Objects.requireNonNull(member, "Member tidak boleh null");
-            if (membersById.putIfAbsent(member.getId(), member) != null) {
-                throw new IllegalArgumentException("ID member sudah terdaftar: " + member.getId());
-            }
-        }
+        LaporanService laporanService = new LaporanService(kelasService, memberRepository, queueService);
 
-        @Override
-        public Optional<Member> cariById(String id) {
-            return Optional.ofNullable(membersById.get(id));
-        }
+        // Inisialisasi view & controller dengan Scanner bersama
+        MemberController memberController = new MemberController(
+                memberRepository, memberService, new MemberView(scanner));
+        KelasController kelasController = new KelasController(
+                kelasService, new KelasView(scanner));
+        QueueController queueController = new QueueController(
+                queueService, new QueueView(inputHelper));
+        MenuUtamaView menuUtamaView = new MenuUtamaView(inputHelper);
 
-        @Override
-        public List<Member> ambilSemua() {
-            return new ArrayList<>(membersById.values());
-        }
-    }
-
-    private static final class InMemoryAntrean implements IAntrean {
-
-        private final ArrayDeque<Member> members = new ArrayDeque<>();
-
-        @Override
-        public void masukkan(Member member) {
-            members.addLast(Objects.requireNonNull(member, "Member tidak boleh null"));
-        }
-
-        @Override
-        public Optional<Member> keluarkan() {
-            return Optional.ofNullable(members.pollFirst());
-        }
-
-        @Override
-        public Optional<Member> lihatBerikutnya() {
-            return Optional.ofNullable(members.peekFirst());
-        }
-
-        @Override
-        public boolean kosong() {
-            return members.isEmpty();
-        }
-
-        @Override
-        public int ukuran() {
-            return members.size();
-        }
+        MenuController menuController = new MenuController(
+                menuUtamaView, memberController, kelasController, queueController, laporanService);
+        menuController.jalankan();
     }
 }

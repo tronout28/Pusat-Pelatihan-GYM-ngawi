@@ -1,5 +1,160 @@
 package controller;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import model.adt.queue.NodeQueue;
+import model.entity.Kelas;
+import model.entity.Member;
+import service.KelasService;
+import service.KelasService.InfoJadwal;
+import service.QueueService;
+import service.QueueService.HasilPendaftaran;
+import view.QueueView;
+
+/**
+ * Controller untuk menghubungkan QueueView dengan QueueService dan KelasService.
+ */
 public class QueueController {
-    
+
+    private final QueueService queueService;
+    private final KelasService kelasService;
+    private final QueueView view;
+
+    public QueueController(QueueService queueService, QueueView view) {
+        this.queueService = Objects.requireNonNull(queueService, "QueueService tidak boleh null");
+        this.kelasService = queueService.getKelasService();
+        this.view = view != null ? view : new QueueView();
+    }
+
+    public QueueService getQueueService() {
+        return queueService;
+    }
+
+    public QueueView getView() {
+        return view;
+    }
+
+    public void jalankan() {
+        boolean berjalan = true;
+        while (berjalan) {
+            view.tampilkanMenu();
+            int pilihan = view.bacaPilihanMenu();
+            berjalan = prosesPilihan(pilihan);
+        }
+    }
+
+    public boolean prosesPilihan(int pilihan) {
+        try {
+            switch (pilihan) {
+                case 1:
+                    handleDaftarkanAtauAntre();
+                    break;
+                case 2:
+                    handleLihatAntreanKelas();
+                    break;
+                case 3:
+                    handleLihatRingkasanSemua();
+                    break;
+                case 4:
+                    handleLihatBerikutnya();
+                    break;
+                case 5:
+                    handlePromosikanAntrean();
+                    break;
+                case 6:
+                    handleBatalkanAntrean();
+                    break;
+                case 0:
+                    view.tampilkanPesan("Kembali ke menu utama.");
+                    return false;
+                default:
+                    view.tampilkanError("Pilihan menu tidak dikenal.");
+                    break;
+            }
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            view.tampilkanError(e.getMessage());
+        }
+        return true;
+    }
+
+    private void handleDaftarkanAtauAntre() {
+        String idKelas = view.bacaString("Masukkan ID Kelas  : ");
+        String idMember = view.bacaString("Masukkan ID Member : ");
+        HasilPendaftaran hasil = queueService.daftarkanAtauAntre(idKelas, idMember);
+        if (hasil.isLangsungTerdaftar()) {
+            view.tampilkanPesan("Kursi masih tersedia! Member [" + hasil.getMember().getId() + "] "
+                    + hasil.getMember().getNama() + " langsung terdaftar di kelas '"
+                    + hasil.getKelas().getNama() + "'.");
+        } else {
+            view.tampilkanPesan("Kelas '" + hasil.getKelas().getNama() + "' penuh. Member ["
+                    + hasil.getMember().getId() + "] " + hasil.getMember().getNama()
+                    + " (Paket: " + hasil.getMember().getJenisPaket()
+                    + ") masuk antrean prioritas di posisi #" + hasil.getPosisiAntrean() + ".");
+        }
+    }
+
+    private void handleLihatAntreanKelas() {
+        String idKelas = view.bacaString("Masukkan ID Kelas: ");
+        Kelas kelas = kelasService.cariKelas(idKelas);
+        if (kelas == null) {
+            view.tampilkanError("Kelas dengan ID '" + idKelas + "' tidak ditemukan.");
+            return;
+        }
+        InfoJadwal info = kelasService.getInfoJadwal(kelas.getId());
+        int peserta = kelasService.hitungPesertaKelas(kelas.getId());
+        List<NodeQueue> daftar = queueService.getDaftarAntrean(kelas.getId());
+        view.tampilkanDaftarAntreanKelas(info, peserta, daftar);
+    }
+
+    private void handleLihatRingkasanSemua() {
+        Map<Kelas, List<NodeQueue>> semua = queueService.getSemuaAntreanPerKelas();
+        view.tampilkanRingkasanSemuaAntrean(semua, kelasService);
+    }
+
+    private void handleLihatBerikutnya() {
+        String idKelas = view.bacaString("Masukkan ID Kelas: ");
+        Kelas kelas = kelasService.cariKelas(idKelas);
+        if (kelas == null) {
+            view.tampilkanError("Kelas dengan ID '" + idKelas + "' tidak ditemukan.");
+            return;
+        }
+        Optional<Member> berikutnya = queueService.lihatBerikutnya(kelas.getId());
+        view.tampilkanBerikutnya(kelas, berikutnya);
+    }
+
+    private void handlePromosikanAntrean() {
+        String idKelas = view.bacaString("Masukkan ID Kelas: ");
+        Kelas kelas = kelasService.cariKelas(idKelas);
+        if (kelas == null) {
+            view.tampilkanError("Kelas dengan ID '" + idKelas + "' tidak ditemukan.");
+            return;
+        }
+        int peserta = kelasService.hitungPesertaKelas(kelas.getId());
+        if (peserta >= kelas.getKapasitas() || kelas.isPenuh()) {
+            view.tampilkanError("Kelas '" + kelas.getNama() + "' masih penuh ("
+                    + peserta + "/" + kelas.getKapasitas() + ").");
+            return;
+        }
+        Optional<Member> dipromosikan = queueService.promosikanDariAntrean(kelas.getId());
+        if (dipromosikan.isPresent()) {
+            Member m = dipromosikan.get();
+            view.tampilkanPesan("Berhasil mempromosikan [" + m.getId() + "] " + m.getNama()
+                    + " (Paket: " + m.getJenisPaket() + ") ke kelas '" + kelas.getNama() + "'.");
+        } else {
+            view.tampilkanPesan("Tidak ada member yang memenuhi syarat pada antrean kelas '" + kelas.getNama() + "'.");
+        }
+    }
+
+    private void handleBatalkanAntrean() {
+        String idKelas = view.bacaString("Masukkan ID Kelas  : ");
+        String idMember = view.bacaString("Masukkan ID Member : ");
+        boolean terhapus = queueService.batalkanAntrean(idKelas, idMember);
+        if (terhapus) {
+            view.tampilkanPesan("Member '" + idMember + "' berhasil dikeluarkan dari antrean kelas '" + idKelas + "'.");
+        } else {
+            view.tampilkanError("Member '" + idMember + "' tidak berada dalam antrean kelas '" + idKelas + "'.");
+        }
+    }
 }
