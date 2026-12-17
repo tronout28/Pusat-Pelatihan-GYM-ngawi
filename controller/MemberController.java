@@ -1,5 +1,6 @@
 package controller;
 
+import java.util.List;
 import java.util.Optional;
 import model.entity.Member;
 import model.entity.MemberPremium;
@@ -7,6 +8,7 @@ import model.entity.MemberReguler;
 import model.entity.MemberVIP;
 import repository.MemberRepository;
 import service.MemberService;
+import service.QueueService.PromosiInfo;
 import view.MemberView;
 
 public class MemberController {
@@ -127,12 +129,18 @@ public class MemberController {
     private void prosesNonaktif() {
         String id = view.bacaString("Nomor Member yang dinonaktifkan: ");
         if (repository.cariById(id).isPresent()) {
-            service.nonaktifkanMember(id);
+            List<PromosiInfo> promosi = service.nonaktifkanMemberDanPromosi(id);
             if (view.bacaKonfirmasi("Hapus juga node member dari BST?")) {
                 repository.hapusById(id);
+                if (service.getKelasService() != null) {
+                    service.getKelasService().getRepository().hapusMember(id);
+                }
                 view.tampilkanPesan("Member " + id + " dinonaktifkan dan dihapus dari BST.");
             } else {
                 view.tampilkanPesan("Member " + id + " dinonaktifkan (tetap ada di BST).");
+            }
+            for (PromosiInfo info : promosi) {
+                view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + info);
             }
         } else {
             view.tampilkanError("Member " + id + " tidak ditemukan.");
@@ -144,9 +152,15 @@ public class MemberController {
     private void prosesHapus() {
         String id = view.bacaString("Nomor Member yang dihapus: ");
         if (repository.cariById(id).isPresent()) {
-            service.nonaktifkanMember(id);
+            List<PromosiInfo> promosi = service.nonaktifkanMemberDanPromosi(id);
             repository.hapusById(id);
+            if (service.getKelasService() != null) {
+                service.getKelasService().getRepository().hapusMember(id);
+            }
             view.tampilkanPesan("Member " + id + " dihapus dari BST.");
+            for (PromosiInfo info : promosi) {
+                view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + info);
+            }
         } else {
             view.tampilkanError("Member " + id + " tidak ditemukan.");
         }

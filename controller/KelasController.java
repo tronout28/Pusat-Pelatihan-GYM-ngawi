@@ -2,10 +2,13 @@ package controller;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import model.entity.Kelas;
 import model.entity.Member;
 import service.KelasService;
 import service.KelasService.InfoJadwal;
+import service.QueueService.HasilPendaftaran;
+import service.QueueService.PromosiInfo;
 import view.KelasView;
 import view.KelasView.InputKelas;
 import view.KelasView.InputMember;
@@ -159,22 +162,38 @@ public class KelasController {
 
     private void handleHapusMember() {
         String idMember = view.bacaString("Masukkan ID Member yang akan dihapus: ");
-        service.hapusMember(idMember);
+        List<PromosiInfo> promosi = service.hapusMemberDanPromosi(idMember);
         view.tampilkanPesan("Member '" + idMember + "' beserta seluruh relasi kelasnya berhasil dihapus.");
+        for (PromosiInfo info : promosi) {
+            view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + info);
+        }
     }
 
     private void handleDaftarkanMember() {
         String idKelas = view.bacaString("Masukkan ID Kelas  : ");
         String idMember = view.bacaString("Masukkan ID Member : ");
-        service.daftarkanMemberKeKelas(idKelas, idMember);
-        view.tampilkanPesan("Member '" + idMember + "' berhasil didaftarkan ke kelas '" + idKelas + "'.");
+        HasilPendaftaran hasil = service.daftarkanAtauAntre(idKelas, idMember);
+        if (hasil.isLangsungTerdaftar()) {
+            view.tampilkanPesan("Member '" + hasil.getMember().getId()
+                    + "' berhasil didaftarkan ke kelas '" + hasil.getKelas().getId() + "'.");
+        } else {
+            view.tampilkanPesan("Kelas '" + hasil.getKelas().getNama() + "' sudah penuh. Member ["
+                    + hasil.getMember().getId() + "] " + hasil.getMember().getNama()
+                    + " (" + hasil.getMember().getJenisPaket() + ") masuk antrean tunggu posisi #"
+                    + hasil.getPosisiAntrean() + ".");
+        }
     }
 
     private void handleBatalkanPendaftaran() {
         String idKelas = view.bacaString("Masukkan ID Kelas  : ");
         String idMember = view.bacaString("Masukkan ID Member : ");
-        service.batalkanPendaftaran(idKelas, idMember);
+        Optional<Member> pengganti = service.batalkanPendaftaranDanPromosi(idKelas, idMember);
         view.tampilkanPesan("Pendaftaran member '" + idMember + "' di kelas '" + idKelas + "' dibatalkan.");
+        if (pengganti.isPresent()) {
+            Member m = pengganti.get();
+            view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: ["
+                    + m.getId() + "] " + m.getNama() + " (Paket: " + m.getJenisPaket() + ").");
+        }
     }
 
     private void handleCekRelasi() {

@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import model.Interface.IRepositoryMember;
 import model.Interface.KebijakanPaket;
 import model.entity.Kelas;
 import model.entity.Member;
@@ -15,6 +17,9 @@ import model.entity.MemberPremium;
 import model.entity.MemberReguler;
 import model.entity.MemberVIP;
 import repository.KelasRepository;
+import repository.MemberRepository;
+import service.QueueService.HasilPendaftaran;
+import service.QueueService.PromosiInfo;
 
 /**
  * Service untuk mengelola data kelas gym, relasi member-kelas melalui KelasRepository (MLL),
@@ -67,6 +72,8 @@ public class KelasService {
 
     private final KelasRepository repository;
     private final Map<String, InfoJadwal> jadwalByIdKelas = new HashMap<>();
+    private QueueService queueService;
+    private IRepositoryMember memberRepository;
 
     public KelasService() {
         this(new KelasRepository(), true);
@@ -85,6 +92,22 @@ public class KelasService {
 
     public KelasRepository getRepository() {
         return repository;
+    }
+
+    public void setQueueService(QueueService queueService) {
+        this.queueService = queueService;
+    }
+
+    public QueueService getQueueService() {
+        return queueService;
+    }
+
+    public void setMemberRepository(IRepositoryMember memberRepository) {
+        this.memberRepository = memberRepository;
+    }
+
+    public IRepositoryMember getMemberRepository() {
+        return memberRepository;
     }
 
     /**
@@ -177,6 +200,9 @@ public class KelasService {
             kelas.hapusAnggota(anggota);
         }
         jadwalByIdKelas.remove(kelas.getId().toLowerCase());
+        if (queueService != null) {
+            queueService.hapusAntreanKelas(kelas.getId());
+        }
         return repository.hapusKelas(id);
     }
 
@@ -219,6 +245,7 @@ public class KelasService {
 
         Member memberBaru = buatMemberSesuaiPaket(id, nama, paket);
         repository.tambahMember(memberBaru);
+        sinkronTambahMemberKeBst(memberBaru);
         return memberBaru;
     }
 
@@ -228,7 +255,23 @@ public class KelasService {
             throw new IllegalArgumentException("ID Member '" + member.getId() + "' sudah terdaftar.");
         }
         repository.tambahMember(member);
+        sinkronTambahMemberKeBst(member);
         return member;
+    }
+
+    /**
+     * Sinkronisasi internal: menambahkan member dari BST ke MLL tanpa memicu balik ke BST.
+     */
+    public void sinkronTambahMemberKeMll(Member member) {
+        if (member != null && repository.cariMember(member.getId()) == null) {
+            repository.tambahMember(member);
+        }
+    }
+
+    private void sinkronTambahMemberKeBst(Member member) {
+        if (memberRepository != null && !memberRepository.cariById(member.getId()).isPresent()) {
+            memberRepository.simpan(member);
+        }
     }
 
     public Member cariMember(String idMember) {
@@ -237,15 +280,69 @@ public class KelasService {
     }
 
     public boolean hapusMember(String idMember) {
+        hapusMemberDanPromosi(idMember);
+        return true;
+    }
+
+    /**
+     * Menghapus member dari MLL, BST, antrean tunggu, dan mempromosikan member antrean
+     * ke kelas-kelas yang ditinggalkan.
+     */
+    public List<PromosiInfo> hapusMemberDanPromosi(String idMember) {
         String id = wajibIsi(idMember, "ID Member");
         Member member = repository.cariMember(id);
         if (member == null) {
             throw new IllegalArgumentException("Member dengan ID '" + id + "' tidak ditemukan.");
         }
-        for (Kelas kelas : new ArrayList<>(member.getKelasTerdaftar())) {
+        List<Kelas> kelasTerkait = kumpulkanKelasMember(member);
+        member.nonaktifkan();
+        if (queueService != null) {
+            queueService.hapusMemberDariSemuaAntrean(member.getId());
+        }
+        repository.hapusMember(member.getId());
+        if (memberRepository instanceof MemberRepository) {
+            ((MemberRepository) memberRepository).hapusById(member.getId());
+        }
+        if (queueService != null) {
+            return queueService.promosikanUntukKelas(kelasTerkait);
+        }
+        return new ArrayList<>();
+    }
+
+    /**
+     * Menangani penonaktifan member: menghapus relasi MLL, menghapus dari antrean tunggu,
+     * dan otomatis melakukan dequeue dari antrean untuk setiap kursi kelas yang kosong.
+     */
+    public List<PromosiInfo> tanganiMemberNonaktif(String idMember) {
+        String id = wajibIsi(idMember, "ID Member");
+        Member member = repository.cariMember(id);
+        if (member == null) {
+            if (queueService != null) {
+                queueService.hapusMemberDariSemuaAntrean(id);
+            }
+            return new ArrayList<>();
+        }
+        List<Kelas> kelasTerkait = kumpulkanKelasMember(member);
+        for (Kelas kelas : kelasTerkait) {
+            repository.hapusRelasi(kelas.getId(), member.getId());
             kelas.hapusAnggota(member);
         }
-        return repository.hapusMember(id);
+        if (queueService != null) {
+            queueService.hapusMemberDariSemuaAntrean(member.getId());
+            return queueService.promosikanUntukKelas(kelasTerkait);
+        }
+        return new ArrayList<>();
+    }
+
+    private List<Kelas> kumpulkanKelasMember(Member member) {
+        Map<String, Kelas> unik = new LinkedHashMap<>();
+        for (Kelas k : repository.getKelasDariMember(member.getId())) {
+            unik.put(k.getId().toLowerCase(), k);
+        }
+        for (Kelas k : member.getKelasTerdaftar()) {
+            unik.putIfAbsent(k.getId().toLowerCase(), k);
+        }
+        return new ArrayList<>(unik.values());
     }
 
     public List<Member> getSemuaMember() {
@@ -317,7 +414,19 @@ public class KelasService {
         }
     }
 
+    public HasilPendaftaran daftarkanAtauAntre(String idKelas, String idMember) {
+        if (queueService != null) {
+            return queueService.daftarkanAtauAntre(idKelas, idMember);
+        }
+        daftarkanMemberKeKelas(idKelas, idMember);
+        return new HasilPendaftaran(true, 0, cariKelas(idKelas), cariMember(idMember));
+    }
+
     public void batalkanPendaftaran(String idKelas, String idMember) {
+        batalkanPendaftaranDanPromosi(idKelas, idMember);
+    }
+
+    public Optional<Member> batalkanPendaftaranDanPromosi(String idKelas, String idMember) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         String memberId = wajibIsi(idMember, "ID Member");
 
@@ -337,6 +446,11 @@ public class KelasService {
 
         repository.hapusRelasi(kelasId, memberId);
         kelas.hapusAnggota(member);
+
+        if (queueService != null) {
+            return queueService.promosikanDariAntrean(kelas.getId());
+        }
+        return Optional.empty();
     }
 
     public boolean cekMemberTerdaftarDiKelas(String idKelas, String idMember) {

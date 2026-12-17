@@ -1,5 +1,127 @@
 package controller;
 
+import java.util.Objects;
+import java.util.Scanner;
+import repository.KelasRepository;
+import repository.MemberRepository;
+import service.KelasService;
+import service.LaporanService;
+import service.MemberService;
+import service.QueueService;
+import util.InputHelper;
+import view.KelasView;
+import view.MemberView;
+import view.MenuUtamaView;
+import view.QueueView;
+
+/**
+ * Controller utama yang mengoordinasikan navigasi menu konsol
+ * ke modul Member (BST), Kelas (MLL), Antrean Prioritas (Queue), dan Laporan.
+ */
 public class MenuController {
-    
+
+    private final MenuUtamaView view;
+    private final MemberController memberController;
+    private final KelasController kelasController;
+    private final QueueController queueController;
+    private final LaporanService laporanService;
+
+    public MenuController() {
+        Scanner scanner = new Scanner(System.in);
+        InputHelper inputHelper = new InputHelper(scanner);
+
+        MemberRepository memberRepository = new MemberRepository();
+        MemberService memberService = new MemberService(memberRepository);
+        KelasRepository kelasRepository = new KelasRepository();
+        KelasService kelasService = new KelasService(kelasRepository, false);
+
+        kelasService.setMemberRepository(memberRepository);
+        memberService.setKelasService(kelasService);
+        QueueService queueService = new QueueService(kelasService);
+        kelasService.inisialisasiDataAwal();
+
+        this.laporanService = new LaporanService(kelasService, memberRepository, queueService);
+        this.memberController = new MemberController(memberRepository, memberService, new MemberView(scanner));
+        this.kelasController = new KelasController(kelasService, new KelasView(scanner));
+        this.queueController = new QueueController(queueService, new QueueView(inputHelper));
+        this.view = new MenuUtamaView(inputHelper);
+    }
+
+    public MenuController(
+            MenuUtamaView view,
+            MemberController memberController,
+            KelasController kelasController,
+            QueueController queueController,
+            LaporanService laporanService) {
+        this.view = Objects.requireNonNull(view, "MenuUtamaView tidak boleh null");
+        this.memberController = Objects.requireNonNull(memberController, "MemberController tidak boleh null");
+        this.kelasController = Objects.requireNonNull(kelasController, "KelasController tidak boleh null");
+        this.queueController = Objects.requireNonNull(queueController, "QueueController tidak boleh null");
+        this.laporanService = Objects.requireNonNull(laporanService, "LaporanService tidak boleh null");
+    }
+
+    public void jalankan() {
+        view.tampilkanBannerSelamatDatang();
+        boolean berjalan = true;
+        while (berjalan) {
+            view.tampilkanMenuUtama();
+            int pilihan = view.bacaPilihanMenu();
+            berjalan = prosesPilihanUtama(pilihan);
+        }
+    }
+
+    public boolean prosesPilihanUtama(int pilihan) {
+        switch (pilihan) {
+            case 1:
+                memberController.jalankan();
+                break;
+            case 2:
+                kelasController.jalankan();
+                break;
+            case 3:
+                queueController.jalankan();
+                break;
+            case 4:
+                jalankanMenuLaporan();
+                break;
+            case 0:
+                view.tampilkanPesan("Terima kasih telah menggunakan sistem Pusat Pelatihan GYM Ngawi.");
+                return false;
+            default:
+                view.tampilkanError("Pilihan menu utama tidak dikenal.");
+                break;
+        }
+        return true;
+    }
+
+    public void jalankanMenuLaporan() {
+        boolean berjalan = true;
+        while (berjalan) {
+            view.tampilkanMenuLaporan();
+            int pilihan = view.bacaPilihanMenu();
+            berjalan = prosesPilihanLaporan(pilihan);
+        }
+    }
+
+    public boolean prosesPilihanLaporan(int pilihan) {
+        switch (pilihan) {
+            case 1:
+                view.tampilkanLaporan("LAPORAN RINGKAS GYM", laporanService.generateLaporanRingkas());
+                break;
+            case 2:
+                view.tampilkanLaporan("LAPORAN INSTRUKTUR & PESERTA TERBANYAK",
+                        laporanService.generateLaporanInstruktur());
+                break;
+            case 3:
+                view.tampilkanLaporan("LAPORAN OKUPANSI KELAS & ANTREAN",
+                        laporanService.generateLaporanOkupansiKelas());
+                break;
+            case 0:
+                return false;
+            default:
+                view.tampilkanError("Pilihan menu laporan tidak dikenal.");
+                break;
+        }
+        return true;
+    }
 }
