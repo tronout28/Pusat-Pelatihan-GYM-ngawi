@@ -44,7 +44,7 @@ public class MemberController {
     }
 
     // I.S. : repository, service, dan view terdefinisi
-    // F.S. : menu member berjalan sampai pengguna memilih 0 (keluar)
+    // F.S. : menu member berjalan sampai pengguna memilih 0 (kembali ke menu utama)
     public void jalankan() {
         boolean berjalan = true;
         while (berjalan) {
@@ -55,43 +55,42 @@ public class MemberController {
     }
 
     // I.S. : pilihan terdefinisi, atribut repository, service, dan view terdefinisi
-    // F.S. : aksi sesuai pilihan dijalankan; mengembalikan false jika pilihan 0 (keluar)
+    // F.S. : aksi sesuai pilihan dijalankan; mengembalikan false jika pilihan 0 (kembali)
     public boolean prosesPilihan(int pilihan) {
         boolean lanjut = true;
         try {
-            if (pilihan == 1) {
-                prosesDaftar();
-            } else if (pilihan == 2) {
-                prosesCari();
-            } else if (pilihan == 3) {
-                prosesNonaktif();
-            } else if (pilihan == 4) {
-                prosesHapus();
-            } else if (pilihan == 5) {
-                view.tampilkanJudul("Member (In-Order)");
-                repository.cetakInOrder();
-            } else if (pilihan == 6) {
-                view.tampilkanJudul("Member (Pre-Order)");
-                repository.cetakPreOrder();
-            } else if (pilihan == 7) {
-                view.tampilkanJudul("Member (Post-Order)");
-                repository.cetakPostOrder();
-            } else if (pilihan == 8) {
-                view.tampilkanMinMax(repository.cariMin(), repository.cariMax());
-            } else if (pilihan == 9) {
-                view.tampilkanStatistik(repository.tinggiPohon(), repository.jumlahNode(), repository.jumlahAktif());
-            } else if (pilihan == 10) {
-                view.tampilkanJudul("Struktur Pohon BST");
-                view.tampilkanPohon(repository.getBst().getRoot(), 0);
-            } else if (pilihan == 0) {
-                view.tampilkanPesan("Keluar dari menu member.");
-                lanjut = false;
-            } else {
-                view.tampilkanError("Pilihan menu tidak dikenal.");
+            switch (pilihan) {
+                case 1:
+                    prosesDaftar();
+                    break;
+                case 2:
+                    prosesCari();
+                    break;
+                case 3:
+                    view.tampilkanJudul("Daftar Member (Terurut In-Order)");
+                    repository.cetakInOrder();
+                    view.tampilkanRingkasanSingkat(repository.jumlahNode(), repository.jumlahAktif());
+                    break;
+                case 4:
+                    prosesNonaktifAtauHapus();
+                    break;
+                case 5:
+                    view.tampilkanJudul("Struktur Pohon BST");
+                    if (repository.getBst().getRoot() == null) {
+                        System.out.println("(BST kosong)");
+                    } else {
+                        view.tampilkanPohon(repository.getBst().getRoot(), 0);
+                    }
+                    break;
+                case 0:
+                    view.tampilkanPesan("Kembali ke menu utama.");
+                    lanjut = false;
+                    break;
+                default:
+                    view.tampilkanError("Pilihan menu tidak dikenal.");
+                    break;
             }
-        } catch (IllegalArgumentException e) {
-            view.tampilkanError(e.getMessage());
-        } catch (IllegalStateException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             view.tampilkanError(e.getMessage());
         }
         return lanjut;
@@ -125,58 +124,38 @@ public class MemberController {
     }
 
     // I.S. : repository, service, dan view terdefinisi
-    // F.S. : member dinonaktifkan; node dihapus dari BST jika pengguna menyetujui
-    private void prosesNonaktif() {
-        String id = view.bacaString("Nomor Member yang dinonaktifkan: ");
-        if (repository.cariById(id).isPresent()) {
-            List<PromosiInfo> promosi = service.nonaktifkanMemberDanPromosi(id);
-            if (view.bacaKonfirmasi("Hapus juga node member dari BST?")) {
-                repository.hapusById(id);
-                if (service.getKelasService() != null) {
-                    service.getKelasService().getRepository().hapusMember(id);
-                }
-                view.tampilkanPesan("Member " + id + " dinonaktifkan dan dihapus dari BST.");
-            } else {
-                view.tampilkanPesan("Member " + id + " dinonaktifkan (tetap ada di BST).");
-            }
-            for (PromosiInfo info : promosi) {
-                view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + info);
-            }
-        } else {
+    // F.S. : member dinonaktifkan dan antrean dipromosikan; dihapus dari BST & MLL jika disetujui
+    private void prosesNonaktifAtauHapus() {
+        String id = view.bacaString("Nomor Member yang dinonaktifkan/dihapus: ");
+        if (!repository.cariById(id).isPresent()) {
             view.tampilkanError("Member " + id + " tidak ditemukan.");
+            return;
         }
-    }
-
-    // I.S. : repository, service, dan view terdefinisi
-    // F.S. : member dinonaktifkan lalu dihapus dari BST jika ditemukan
-    private void prosesHapus() {
-        String id = view.bacaString("Nomor Member yang dihapus: ");
-        if (repository.cariById(id).isPresent()) {
-            List<PromosiInfo> promosi = service.nonaktifkanMemberDanPromosi(id);
+        List<PromosiInfo> promosi = service.nonaktifkanMemberDanPromosi(id);
+        if (view.bacaKonfirmasi("Hapus juga data member secara permanen dari BST & MLL?")) {
             repository.hapusById(id);
             if (service.getKelasService() != null) {
                 service.getKelasService().getRepository().hapusMember(id);
             }
-            view.tampilkanPesan("Member " + id + " dihapus dari BST.");
-            for (PromosiInfo info : promosi) {
-                view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + info);
-            }
+            view.tampilkanPesan("Member " + id + " dinonaktifkan dan dihapus dari sistem.");
         } else {
-            view.tampilkanError("Member " + id + " tidak ditemukan.");
+            view.tampilkanPesan("Member " + id + " dinonaktifkan (data tetap tersimpan di BST).");
+        }
+        for (PromosiInfo info : promosi) {
+            view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + info);
         }
     }
 
     // I.S. : id, nama, paket terdefinisi
     // F.S. : mengembalikan Member sesuai paket, null jika paket tidak dikenal
     private Member buatMember(String id, String nama, String paket) {
-        Member hasil = null;
         if (paket.equalsIgnoreCase("Reguler")) {
-            hasil = new MemberReguler(id, nama);
+            return new MemberReguler(id, nama);
         } else if (paket.equalsIgnoreCase("Premium")) {
-            hasil = new MemberPremium(id, nama);
+            return new MemberPremium(id, nama);
         } else if (paket.equalsIgnoreCase("VIP")) {
-            hasil = new MemberVIP(id, nama);
+            return new MemberVIP(id, nama);
         }
-        return hasil;
+        return null;
     }
 }

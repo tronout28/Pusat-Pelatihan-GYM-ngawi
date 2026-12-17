@@ -63,22 +63,16 @@ public class KelasView {
         System.out.println("\n==================================================");
         System.out.println("   PUSAT PELATIHAN GYM NGAWI - MANAJEMEN KELAS");
         System.out.println("==================================================");
-        System.out.println("1.  Tambah Data Kelas (Insert Parent di Akhir)");
-        System.out.println("2.  Lihat Semua Data Kelas");
-        System.out.println("3.  Cari Kelas & Lihat Peserta");
-        System.out.println("4.  Hapus Kelas (Hapus Parent & Relasi)");
-        System.out.println("5.  Tambah Data Member (Insert Child di Awal)");
-        System.out.println("6.  Lihat Semua Data Member");
-        System.out.println("7.  Hapus Member (Hapus Child & Relasi)");
-        System.out.println("8.  Daftarkan Member ke Kelas (Insert Relasi di Akhir)");
-        System.out.println("9.  Batalkan Pendaftaran Member (Hapus Relasi)");
-        System.out.println("10. Cek Relasi Member & Kelas");
-        System.out.println("11. Lihat Jadwal Kelas per Hari untuk Member");
-        System.out.println("12. Lihat Jadwal Mingguan Member (Senin - Minggu)");
-        System.out.println("13. Lihat Kelas Tersedia per Hari");
-        System.out.println("14. Tampilkan Relasi Dua Arah (MLL)");
-        System.out.println("15. Lihat Jumlah Data (Parent, Child, Relasi)");
-        System.out.println("0.  Keluar");
+        System.out.println("1. Tambah Kelas");
+        System.out.println("2. Lihat Daftar Kelas (Semua / per Hari)");
+        System.out.println("3. Cari Kelas & Lihat Peserta");
+        System.out.println("4. Hapus Kelas");
+        System.out.println("5. Tambah Member");
+        System.out.println("6. Lihat Daftar Member (Status & Kelas)");
+        System.out.println("7. Hapus Member");
+        System.out.println("8. Daftarkan Member ke Kelas");
+        System.out.println("9. Batalkan Pendaftaran Member");
+        System.out.println("0. Kembali ke Menu Utama");
         System.out.println("==================================================");
     }
 
@@ -91,16 +85,22 @@ public class KelasView {
         return scanner.nextLine().trim();
     }
 
+    // I.S. : prompt terdefinisi
+    // F.S. : mengulang sampai input berupa angka bulat lalu mengembalikannya
     public int bacaInt(String prompt) {
-        while (true) {
+        int hasil = 0;
+        boolean valid = false;
+        while (!valid) {
             System.out.print(prompt);
             String input = scanner.nextLine().trim();
             try {
-                return Integer.parseInt(input);
+                hasil = Integer.parseInt(input);
+                valid = true;
             } catch (NumberFormatException e) {
                 tampilkanError("Input harus berupa angka.");
             }
         }
+        return hasil;
     }
 
     public InputKelas inputDataKelas() {
@@ -159,8 +159,10 @@ public class KelasView {
         }
     }
 
+    // I.S. : daftarMember dan service terdefinisi
+    // F.S. : daftar seluruh member beserta status, masa aktif, kuota, dan kelas yang diikuti tercetak
     public void tampilkanDaftarMember(List<Member> daftarMember, KelasService service) {
-        System.out.println("\n--- Daftar Member ---");
+        System.out.println("\n--- Daftar Member, Status & Kelas Diikuti ---");
         if (daftarMember == null || daftarMember.isEmpty()) {
             System.out.println("(Belum ada data member)");
             return;
@@ -169,15 +171,32 @@ public class KelasView {
         for (Member member : daftarMember) {
             int jmlKelas = service.hitungKelasMember(member.getId());
             int batas = member.getKebijakanPaket().getBatasKelas();
-            System.out.printf("%d. [%s] %s (Paket: %s) | Kelas: %d/%d%n",
-                    no++, member.getId(), member.getNama(), member.getJenisPaket(), jmlKelas, batas);
+            String infoKuota = formatKuotaKelas(jmlKelas, batas);
+            String status = member.isAktif() ? "AKTIF" : "NONAKTIF";
+            System.out.printf("%d. [%s] %s | Paket: %s | Status: %s (%d hari) | Kelas: %s%n",
+                    no++, member.getId(), member.getNama(), member.getJenisPaket(),
+                    status, member.getMasaAktifHari(), infoKuota);
+            List<Kelas> kelasDiikuti = service.getRepository().getKelasDariMember(member.getId());
+            if (kelasDiikuti.isEmpty()) {
+                System.out.println("   - Belum terdaftar di kelas manapun");
+            } else {
+                for (Kelas k : kelasDiikuti) {
+                    InfoJadwal info = service.getInfoJadwal(k.getId());
+                    System.out.printf("   - [%s] %s (%s, %s)%n",
+                            k.getId(), k.getNama(), info.getHari(), info.getJam());
+                }
+            }
         }
     }
 
+    // I.S. : member, hari, dan jadwal terdefinisi
+    // F.S. : status member dan jadwal kelas member pada hari tersebut tercetak
     public void tampilkanJadwalPerHari(Member member, String hari, List<InfoJadwal> jadwal) {
-        System.out.println("\n--- Jadwal Kelas Member ---");
-        System.out.printf("Member : [%s] %s (Paket: %s)%n",
-                member.getId(), member.getNama(), member.getJenisPaket());
+        System.out.println("\n--- Status & Jadwal Kelas Member ---");
+        String status = member.isAktif() ? "AKTIF" : "NONAKTIF";
+        System.out.printf("Member : [%s] %s (Paket: %s | Status: %s, %d hari)%n",
+                member.getId(), member.getNama(), member.getJenisPaket(),
+                status, member.getMasaAktifHari());
         System.out.println("Hari   : " + hari);
         if (jadwal == null || jadwal.isEmpty()) {
             System.out.println("Tidak ada jadwal kelas pada hari " + hari + ".");
@@ -191,10 +210,16 @@ public class KelasView {
         }
     }
 
+    // I.S. : member dan jadwalMingguan terdefinisi
+    // F.S. : status member dan seluruh daftar kelas per hari dalam seminggu tercetak
     public void tampilkanJadwalMingguan(Member member, Map<String, List<InfoJadwal>> jadwalMingguan) {
-        System.out.println("\n--- Jadwal Mingguan Member ---");
-        System.out.printf("Member : [%s] %s (Paket: %s)%n",
-                member.getId(), member.getNama(), member.getJenisPaket());
+        System.out.println("\n--- Status & Daftar Kelas Member ---");
+        String status = member.isAktif() ? "AKTIF" : "NONAKTIF";
+        int jmlKelas = member.getKelasTerdaftar().size();
+        int batas = member.getKebijakanPaket().getBatasKelas();
+        System.out.printf("Member : [%s] %s (Paket: %s | Status: %s, %d hari | Kelas: %s)%n",
+                member.getId(), member.getNama(), member.getJenisPaket(),
+                status, member.getMasaAktifHari(), formatKuotaKelas(jmlKelas, batas));
         for (Map.Entry<String, List<InfoJadwal>> entry : jadwalMingguan.entrySet()) {
             System.out.println("[" + entry.getKey() + "]");
             List<InfoJadwal> kelasHari = entry.getValue();
@@ -208,6 +233,16 @@ public class KelasView {
                 }
             }
         }
+    }
+
+    private static String formatKuotaKelas(int jumlahSaatIni, int batas) {
+        String hasil;
+        if (batas >= Integer.MAX_VALUE) {
+            hasil = jumlahSaatIni + " (Tanpa Batas)";
+        } else {
+            hasil = jumlahSaatIni + "/" + batas;
+        }
+        return hasil;
     }
 
     public void tampilkanKelasPerHari(String hari, List<InfoJadwal> daftarKelas, KelasService service) {
@@ -224,20 +259,6 @@ public class KelasView {
                     no++, info.getJam(), k.getId(), k.getNama(),
                     info.getInstruktur(), peserta, k.getKapasitas());
         }
-    }
-
-    public void tampilkanDuaArah(String kelasKeMember, String memberKeKelas) {
-        System.out.println("\n=== TAMPILAN DUA ARAH: KELAS (PARENT) -> MEMBER (CHILD) ===");
-        System.out.print(kelasKeMember);
-        System.out.println("\n=== TAMPILAN DUA ARAH: MEMBER (CHILD) -> KELAS (PARENT) ===");
-        System.out.print(memberKeKelas);
-    }
-
-    public void tampilkanStatistik(int jumlahKelas, int jumlahMember, int jumlahRelasi) {
-        System.out.println("\n--- Ringkasan Jumlah Data MLL ---");
-        System.out.println("Jumlah Kelas (Parent) : " + jumlahKelas);
-        System.out.println("Jumlah Member (Child) : " + jumlahMember);
-        System.out.println("Jumlah Relasi         : " + jumlahRelasi);
     }
 
     public void tampilkanPesan(String pesan) {

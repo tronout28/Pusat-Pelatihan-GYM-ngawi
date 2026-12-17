@@ -14,22 +14,30 @@ public class MemberService {
     private final IRepositoryMember repositoryMember;
     private KelasService kelasService;
 
+    // I.S. : repositoryMember tidak null
+    // F.S. : MemberService terbentuk dengan repositoryMember terpasang
     public MemberService(IRepositoryMember repositoryMember) {
         this.repositoryMember = Objects.requireNonNull(repositoryMember, "Repository member tidak boleh null");
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : kelasService terpasang untuk sinkronisasi BST <-> MLL
     public void setKelasService(KelasService kelasService) {
         this.kelasService = kelasService;
     }
 
+    // I.S. : service terdefinisi
+    // F.S. : mengembalikan KelasService yang terhubung
     public KelasService getKelasService() {
         return kelasService;
     }
 
+    // I.S. : member tidak null, aktif, paket valid, dan ID belum terdaftar
+    // F.S. : member tersimpan ke repositoryMember (BST) dan disinkronkan ke MLL
     public void daftarkanMember(Member member) {
         Objects.requireNonNull(member, "Member tidak boleh null");
         validasiPaket(member);
-        if (!member.isAktif()) {
+        if (!member.isAktif() || member.getMasaAktifHari() <= 0) {
             throw new IllegalArgumentException("Member yang tidak aktif tidak dapat didaftarkan");
         }
         if (repositoryMember.cariById(member.getId()).isPresent()) {
@@ -41,12 +49,14 @@ public class MemberService {
         }
     }
 
+    // I.S. : memberId terdaftar, member aktif, kelas tidak null dan belum penuh, batas paket belum tercapai
+    // F.S. : member ditambahkan ke daftar anggota kelas
     public void daftarkanKeKelas(String memberId, Kelas kelas) {
         Objects.requireNonNull(kelas, "Kelas tidak boleh null");
         Member member = repositoryMember.cariById(requireId(memberId))
                 .orElseThrow(() -> new IllegalArgumentException("Member tidak ditemukan: " + memberId));
 
-        if (!member.isAktif()) {
+        if (!member.isAktif() || member.getMasaAktifHari() <= 0) {
             throw new IllegalStateException("Member tidak aktif");
         }
         validasiPaket(member);
@@ -55,7 +65,8 @@ public class MemberService {
         }
 
         KebijakanPaket kebijakan = member.getKebijakanPaket();
-        if (member.getKelasTerdaftar().size() >= kebijakan.getBatasKelas()) {
+        if (kebijakan.getBatasKelas() < Integer.MAX_VALUE
+                && member.getKelasTerdaftar().size() >= kebijakan.getBatasKelas()) {
             throw new IllegalStateException("Batas kelas untuk paket " + kebijakan.getNamaPaket() + " sudah tercapai");
         }
         if (kelas.isPenuh()) {
@@ -65,18 +76,23 @@ public class MemberService {
         kelas.tambahAnggota(member);
     }
 
+    // I.S. : memberId terdaftar
+    // F.S. : member dinonaktifkan beserta seluruh relasinya
     public void nonaktifkanMember(String memberId) {
         nonaktifkanMemberDanPromosi(memberId);
     }
 
+    // I.S. : memberId terdaftar
+    // F.S. : member dinonaktifkan, relasi MLL/antrean dibersihkan, dan mengembalikan daftar promosi antrean
     public List<PromosiInfo> nonaktifkanMemberDanPromosi(String memberId) {
         Member member = repositoryMember.cariById(requireId(memberId))
                 .orElseThrow(() -> new IllegalArgumentException("Member tidak ditemukan: " + memberId));
         member.nonaktifkan();
+        List<PromosiInfo> promosi = new ArrayList<>();
         if (kelasService != null) {
-            return kelasService.tanganiMemberNonaktif(member.getId());
+            promosi = kelasService.tanganiMemberNonaktif(member.getId());
         }
-        return new ArrayList<>();
+        return promosi;
     }
 
     private static void validasiPaket(Member member) {

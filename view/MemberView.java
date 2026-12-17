@@ -26,22 +26,17 @@ public class MemberView {
     }
 
     // I.S. : -
-    // F.S. : menu manajemen member tercetak
+    // F.S. : menu manajemen member yang ringkas tercetak
     public void tampilkanMenu() {
         System.out.println("\n==================================================");
         System.out.println("   PUSAT PELATIHAN GYM NGAWI - MANAJEMEN MEMBER");
         System.out.println("==================================================");
-        System.out.println("1.  Daftarkan Member Baru");
-        System.out.println("2.  Cari Member");
-        System.out.println("3.  Nonaktifkan Member");
-        System.out.println("4.  Hapus Member dari BST");
-        System.out.println("5.  Tampilkan Member (In-Order)");
-        System.out.println("6.  Tampilkan Member (Pre-Order)");
-        System.out.println("7.  Tampilkan Member (Post-Order)");
-        System.out.println("8.  Tampilkan Member Minimum & Maksimum");
-        System.out.println("9.  Tampilkan Tinggi Pohon & Jumlah Node");
-        System.out.println("10. Tampilkan Struktur Pohon BST");
-        System.out.println("0.  Keluar");
+        System.out.println("1. Daftarkan Member Baru");
+        System.out.println("2. Cari Member");
+        System.out.println("3. Tampilkan Member (Terurut)");
+        System.out.println("4. Nonaktifkan / Hapus Member");
+        System.out.println("5. Tampilkan Struktur Pohon BST");
+        System.out.println("0. Kembali ke Menu Utama");
         System.out.println("==================================================");
     }
 
@@ -89,14 +84,12 @@ public class MemberView {
         if (member == null) {
             System.out.println("(Member tidak ditemukan)");
         } else {
-            String status = "NONAKTIF";
-            if (member.isAktif()) {
-                status = "AKTIF";
-            }
+            String status = member.isAktif() ? "AKTIF" : "NONAKTIF";
             System.out.println("Nomor Member : " + member.getId());
             System.out.println("Nama         : " + member.getNama());
             System.out.println("Paket        : " + member.getJenisPaket());
             System.out.println("Status       : " + status);
+            System.out.println("Masa Aktif   : " + member.getMasaAktifHari() + " hari");
             System.out.println("Jumlah Kelas : " + member.getKelasTerdaftar().size());
             for (Kelas k : member.getKelasTerdaftar()) {
                 System.out.println("  - [" + k.getId() + "] " + k.getNama());
@@ -104,26 +97,11 @@ public class MemberView {
         }
     }
 
-    // I.S. : min dan max boleh null
-    // F.S. : member minimum dan maksimum tercetak
-    public void tampilkanMinMax(Member min, Member max) {
-        tampilkanJudul("Member Minimum & Maksimum");
-        if (min == null || max == null) {
-            System.out.println("(BST kosong)");
-        } else {
-            System.out.println("Minimum  : [" + min.getId() + "] " + min.getNama());
-            System.out.println("Maksimum : [" + max.getId() + "] " + max.getNama());
-        }
-    }
-
-    // I.S. : parameter terdefinisi
-    // F.S. : tinggi pohon, jumlah node, dan jumlah member aktif tercetak
-    public void tampilkanStatistik(int tinggi, int jumlahNode, int jumlahAktif) {
-        tampilkanJudul("Statistik BST");
-        System.out.println("Tinggi Pohon   : " + tinggi);
-        System.out.println("Jumlah Node    : " + jumlahNode);
-        System.out.println("Member Aktif   : " + jumlahAktif);
-        System.out.println("Member Nonaktif: " + (jumlahNode - jumlahAktif));
+    // I.S. : total dan aktif terdefinisi
+    // F.S. : ringkasan jumlah member tercetak
+    public void tampilkanRingkasanSingkat(int total, int aktif) {
+        System.out.printf("Total Member: %d (Aktif: %d, Nonaktif: %d)%n",
+                total, aktif, total - aktif);
     }
 
     // I.S. : node adalah akar subtree (boleh null), level >= 0

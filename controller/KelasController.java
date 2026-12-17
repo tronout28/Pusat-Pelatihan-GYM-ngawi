@@ -22,26 +22,33 @@ public class KelasController {
     private final KelasService service;
     private final KelasView view;
 
+    // I.S. : -
+    // F.S. : KelasController terbentuk dengan service dan view default
     public KelasController() {
         this(new KelasService(), new KelasView());
     }
 
+    // I.S. : service dan view boleh null
+    // F.S. : KelasController terbentuk memakai service dan view yang diberikan
     public KelasController(KelasService service, KelasView view) {
         this.service = service != null ? service : new KelasService();
         this.view = view != null ? view : new KelasView();
     }
 
+    // I.S. : controller terdefinisi
+    // F.S. : mengembalikan KelasService
     public KelasService getService() {
         return service;
     }
 
+    // I.S. : controller terdefinisi
+    // F.S. : mengembalikan KelasView
     public KelasView getView() {
         return view;
     }
 
-    /**
-     * Menjalankan loop menu interaktif manajemen kelas gym.
-     */
+    // I.S. : service dan view terdefinisi
+    // F.S. : menu manajemen kelas berjalan hingga pengguna memilih 0
     public void jalankan() {
         boolean berjalan = true;
         while (berjalan) {
@@ -51,9 +58,8 @@ public class KelasController {
         }
     }
 
-    /**
-     * Memproses satu pilihan menu. Mengembalikan false jika pengguna memilih keluar (0).
-     */
+    // I.S. : pilihan terdefinisi
+    // F.S. : aksi sesuai pilihan dijalankan; mengembalikan false jika pilihan 0
     public boolean prosesPilihan(int pilihan) {
         try {
             switch (pilihan) {
@@ -61,7 +67,7 @@ public class KelasController {
                     handleTambahKelas();
                     break;
                 case 2:
-                    view.tampilkanDaftarKelas(service.getSemuaInfoJadwal(), service);
+                    handleLihatDaftarKelas();
                     break;
                 case 3:
                     handleCariKelas();
@@ -73,7 +79,7 @@ public class KelasController {
                     handleTambahMember();
                     break;
                 case 6:
-                    view.tampilkanDaftarMember(service.getSemuaMember(), service);
+                    handleLihatDaftarMember();
                     break;
                 case 7:
                     handleHapusMember();
@@ -84,33 +90,8 @@ public class KelasController {
                 case 9:
                     handleBatalkanPendaftaran();
                     break;
-                case 10:
-                    handleCekRelasi();
-                    break;
-                case 11:
-                    handleJadwalMemberPerHari();
-                    break;
-                case 12:
-                    handleJadwalMingguanMember();
-                    break;
-                case 13:
-                    handleKelasPerHari();
-                    break;
-                case 14:
-                    view.tampilkanDuaArah(
-                            service.formatTampilanDuaArahKelasKeMember(),
-                            service.formatTampilanDuaArahMemberKeKelas()
-                    );
-                    break;
-                case 15:
-                    view.tampilkanStatistik(
-                            service.hitungJumlahKelas(),
-                            service.hitungJumlahMember(),
-                            service.hitungJumlahRelasi()
-                    );
-                    break;
                 case 0:
-                    view.tampilkanPesan("Keluar dari menu manajemen kelas.");
+                    view.tampilkanPesan("Kembali ke menu utama.");
                     return false;
                 default:
                     view.tampilkanError("Pilihan menu tidak dikenal.");
@@ -133,6 +114,16 @@ public class KelasController {
                 input.kapasitas
         );
         view.tampilkanPesan("Kelas berhasil ditambahkan: " + tersimpan);
+    }
+
+    private void handleLihatDaftarKelas() {
+        String filterHari = view.bacaString("Filter hari (Senin..Minggu, Enter untuk semua): ");
+        if (filterHari.isEmpty() || "semua".equalsIgnoreCase(filterHari)) {
+            view.tampilkanDaftarKelas(service.getSemuaInfoJadwal(), service);
+        } else {
+            String hariNormal = KelasService.normalisasiHari(filterHari);
+            view.tampilkanKelasPerHari(hariNormal, service.getKelasPerHari(hariNormal), service);
+        }
     }
 
     private void handleCariKelas() {
@@ -196,45 +187,25 @@ public class KelasController {
         }
     }
 
-    private void handleCekRelasi() {
-        String idKelas = view.bacaString("Masukkan ID Kelas  : ");
-        String idMember = view.bacaString("Masukkan ID Member : ");
-        boolean terdaftar = service.cekMemberTerdaftarDiKelas(idKelas, idMember);
-        if (terdaftar) {
-            view.tampilkanPesan("YA, member '" + idMember + "' terdaftar pada kelas '" + idKelas + "'.");
+    private void handleLihatDaftarMember() {
+        String idMember = view.bacaString("Filter ID Member (Enter untuk semua member): ");
+        if (idMember.isEmpty() || "semua".equalsIgnoreCase(idMember)) {
+            view.tampilkanDaftarMember(service.getSemuaMember(), service);
+            return;
+        }
+        Member member = service.cariMember(idMember);
+        if (member == null) {
+            view.tampilkanError("Member dengan ID '" + idMember + "' tidak ditemukan.");
+            return;
+        }
+        String hari = view.bacaString("Filter hari (Senin..Minggu, Enter untuk semua jadwal): ");
+        if (hari.isEmpty() || "semua".equalsIgnoreCase(hari)) {
+            Map<String, List<InfoJadwal>> jadwalMingguan = service.getJadwalMingguanMember(idMember);
+            view.tampilkanJadwalMingguan(member, jadwalMingguan);
         } else {
-            view.tampilkanPesan("TIDAK, member '" + idMember + "' tidak terdaftar pada kelas '" + idKelas + "'.");
+            String hariNormal = KelasService.normalisasiHari(hari);
+            List<InfoJadwal> jadwal = service.getJadwalMemberPerHari(idMember, hariNormal);
+            view.tampilkanJadwalPerHari(member, hariNormal, jadwal);
         }
-    }
-
-    private void handleJadwalMemberPerHari() {
-        String idMember = view.bacaString("Masukkan ID Member           : ");
-        String hari = view.bacaString("Masukkan Hari (Senin..Minggu): ");
-        Member member = service.cariMember(idMember);
-        if (member == null) {
-            view.tampilkanError("Member dengan ID '" + idMember + "' tidak ditemukan.");
-            return;
-        }
-        String hariNormal = KelasService.normalisasiHari(hari);
-        List<InfoJadwal> jadwal = service.getJadwalMemberPerHari(idMember, hariNormal);
-        view.tampilkanJadwalPerHari(member, hariNormal, jadwal);
-    }
-
-    private void handleJadwalMingguanMember() {
-        String idMember = view.bacaString("Masukkan ID Member: ");
-        Member member = service.cariMember(idMember);
-        if (member == null) {
-            view.tampilkanError("Member dengan ID '" + idMember + "' tidak ditemukan.");
-            return;
-        }
-        Map<String, List<InfoJadwal>> jadwalMingguan = service.getJadwalMingguanMember(idMember);
-        view.tampilkanJadwalMingguan(member, jadwalMingguan);
-    }
-
-    private void handleKelasPerHari() {
-        String hari = view.bacaString("Masukkan Hari (Senin..Minggu): ");
-        String hariNormal = KelasService.normalisasiHari(hari);
-        List<InfoJadwal> daftarKelas = service.getKelasPerHari(hariNormal);
-        view.tampilkanKelasPerHari(hariNormal, daftarKelas, service);
     }
 }

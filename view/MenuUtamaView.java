@@ -37,17 +37,16 @@ public class MenuUtamaView {
         InputHelper.cetakHeader("MENU UTAMA - PUSAT PELATIHAN GYM NGAWI");
         System.out.println("1. Manajemen Member (BST)");
         System.out.println("2. Manajemen Kelas, Jadwal & Relasi (MLL)");
-        System.out.println("3. Manajemen Antrean Tunggu Prioritas (Queue)");
-        System.out.println("4. Laporan & Instruktur Peserta Terbanyak");
+        System.out.println("3. Manajemen Antrean Tunggu (Queue)");
+        System.out.println("4. Laporan Operasional & Instruktur");
         System.out.println("0. Keluar Program");
         InputHelper.cetakGaris();
     }
 
     public void tampilkanMenuLaporan() {
         InputHelper.cetakHeader("LAPORAN OPERASIONAL GYM");
-        System.out.println("1. Laporan Ringkas Keseluruhan Gym");
+        System.out.println("1. Ringkasan Gym, Okupansi Kelas & Antrean");
         System.out.println("2. Instruktur dengan Peserta Terbanyak & Peringkat");
-        System.out.println("3. Laporan Okupansi Kelas & Status Antrean");
         System.out.println("0. Kembali ke Menu Utama");
         InputHelper.cetakGaris();
     }
@@ -60,10 +59,6 @@ public class MenuUtamaView {
         InputHelper.cetakHeader(judul);
         System.out.print(isiLaporan);
         InputHelper.cetakGarisTipis();
-    }
-
-    public void jeda() {
-        inputHelper.jedaEnter();
     }
 
     public void tampilkanPesan(String pesan) {

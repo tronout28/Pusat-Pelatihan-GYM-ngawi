@@ -33,11 +33,10 @@ public class QueueView {
     public void tampilkanMenu() {
         InputHelper.cetakHeader("PUSAT PELATIHAN GYM NGAWI - ANTREAN TUNGGU KELAS");
         System.out.println("1. Daftarkan Member ke Kelas / Antrean Prioritas");
-        System.out.println("2. Lihat Daftar Antrean Tunggu per Kelas");
-        System.out.println("3. Lihat Ringkasan Antrean Semua Kelas");
-        System.out.println("4. Lihat Kandidat Prioritas Berikutnya (Peek)");
-        System.out.println("5. Promosikan Member dari Antrean (Jika Kursi Kosong)");
-        System.out.println("6. Batalkan Antrean Member di Kelas");
+        System.out.println("2. Lihat Antrean Tunggu (per Kelas / Semua)");
+        System.out.println("3. Lihat Kandidat Prioritas Berikutnya (Peek)");
+        System.out.println("4. Promosikan Member dari Antrean");
+        System.out.println("5. Batalkan Antrean Member");
         System.out.println("0. Kembali ke Menu Utama");
         InputHelper.cetakGaris();
     }
