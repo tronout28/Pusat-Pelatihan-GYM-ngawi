@@ -16,6 +16,8 @@ public class MemberVIP extends Member {
         super(id, nama, new KebijakanVIP(), masaAktifHari);
     }
 
+    // I.S. : objek MemberVIP terdefinisi
+    // F.S. : mengembalikan "VIP"
     @Override
     public String getJenisPaket() {
         return "VIP";

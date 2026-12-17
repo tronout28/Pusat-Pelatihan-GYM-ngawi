@@ -20,6 +20,8 @@ import view.QueueView;
  */
 public class Main {
 
+    // I.S. : aplikasi siap dijalankan pada konsol standar
+    // F.S. : seluruh modul terintegrasi melalui dependency injection dan menu utama berjalan hingga selesai
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
         InputHelper inputHelper = new InputHelper(scanner);

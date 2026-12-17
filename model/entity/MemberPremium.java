@@ -16,6 +16,8 @@ public class MemberPremium extends Member {
         super(id, nama, new KebijakanPremium(), masaAktifHari);
     }
 
+    // I.S. : objek MemberPremium terdefinisi
+    // F.S. : mengembalikan "Premium"
     @Override
     public String getJenisPaket() {
         return "Premium";

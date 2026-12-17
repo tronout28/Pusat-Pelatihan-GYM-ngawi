@@ -1,18 +1,7 @@
 package controller;
 
-import java.util.Objects;
-import java.util.Scanner;
-import repository.KelasRepository;
-import repository.MemberRepository;
-import service.KelasService;
 import service.LaporanService;
-import service.MemberService;
-import service.QueueService;
-import util.InputHelper;
-import view.KelasView;
-import view.MemberView;
 import view.MenuUtamaView;
-import view.QueueView;
 
 /**
  * Controller utama yang mengoordinasikan navigasi menu konsol
@@ -26,38 +15,34 @@ public class MenuController {
     private final QueueController queueController;
     private final LaporanService laporanService;
 
-    public MenuController() {
-        Scanner scanner = new Scanner(System.in);
-        InputHelper inputHelper = new InputHelper(scanner);
-
-        MemberRepository memberRepository = new MemberRepository();
-        MemberService memberService = new MemberService(memberRepository);
-        KelasRepository kelasRepository = new KelasRepository();
-        KelasService kelasService = new KelasService(kelasRepository, false);
-
-        kelasService.setMemberRepository(memberRepository);
-        memberService.setKelasService(kelasService);
-        QueueService queueService = new QueueService(kelasService);
-        kelasService.inisialisasiDataAwal();
-
-        this.laporanService = new LaporanService(kelasService, memberRepository, queueService);
-        this.memberController = new MemberController(memberRepository, memberService, new MemberView(scanner));
-        this.kelasController = new KelasController(kelasService, new KelasView(scanner));
-        this.queueController = new QueueController(queueService, new QueueView(inputHelper));
-        this.view = new MenuUtamaView(inputHelper);
-    }
-
+    // I.S. : seluruh dependensi view, controller, dan laporanService tidak null
+    // F.S. : MenuController terbentuk dengan dependensi hasil injeksi
     public MenuController(
             MenuUtamaView view,
             MemberController memberController,
             KelasController kelasController,
             QueueController queueController,
             LaporanService laporanService) {
-        this.view = Objects.requireNonNull(view, "MenuUtamaView tidak boleh null");
-        this.memberController = Objects.requireNonNull(memberController, "MemberController tidak boleh null");
-        this.kelasController = Objects.requireNonNull(kelasController, "KelasController tidak boleh null");
-        this.queueController = Objects.requireNonNull(queueController, "QueueController tidak boleh null");
-        this.laporanService = Objects.requireNonNull(laporanService, "LaporanService tidak boleh null");
+        if (view == null) {
+            throw new IllegalArgumentException("MenuUtamaView tidak boleh null");
+        }
+        if (memberController == null) {
+            throw new IllegalArgumentException("MemberController tidak boleh null");
+        }
+        if (kelasController == null) {
+            throw new IllegalArgumentException("KelasController tidak boleh null");
+        }
+        if (queueController == null) {
+            throw new IllegalArgumentException("QueueController tidak boleh null");
+        }
+        if (laporanService == null) {
+            throw new IllegalArgumentException("LaporanService tidak boleh null");
+        }
+        this.view = view;
+        this.memberController = memberController;
+        this.kelasController = kelasController;
+        this.queueController = queueController;
+        this.laporanService = laporanService;
     }
 
     // I.S. : view dan controller/service terdefinisi

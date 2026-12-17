@@ -17,4 +17,11 @@ public class KebijakanPremium implements KebijakanPaket {
     public int getBatasKelas() {
         return Integer.MAX_VALUE;
     }
+
+    // I.S. : -
+    // F.S. : mengembalikan bobot prioritas antrean untuk paket Premium (2)
+    @Override
+    public int getPrioritasAntrean() {
+        return 2;
+    }
 }

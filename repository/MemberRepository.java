@@ -1,22 +1,18 @@
 package repository;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 import model.Interface.IRepositoryMember;
 import model.adt.bst.BST;
 import model.adt.bst.NodeBST;
 import model.entity.Member;
 
-// Catatan: Optional dan List dipertahankan karena diwajibkan oleh IRepositoryMember.
 public class MemberRepository implements IRepositoryMember {
 
-    private BST bst;
+    private final BST bst;
 
     // I.S. : -
     // F.S. : repository dengan BST kosong terbentuk
     public MemberRepository() {
-        bst = new BST();
+        this.bst = new BST();
     }
 
     // I.S. : repository terdefinisi
@@ -39,31 +35,36 @@ public class MemberRepository implements IRepositoryMember {
     }
 
     // I.S. : repository terdefinisi
-    // F.S. : mengembalikan Optional berisi member jika ID ditemukan, Optional kosong jika tidak
+    // F.S. : mengembalikan Member jika ID ditemukan, null jika tidak ditemukan
     @Override
-    public Optional<Member> cariById(String id) {
+    public Member cariById(String id) {
         if (id == null) {
-            return Optional.empty();
+            return null;
         }
-        return Optional.ofNullable(bst.cari(id.trim()));
+        return bst.cari(id.trim());
     }
 
     // I.S. : repository terdefinisi
-    // F.S. : mengembalikan list seluruh member terurut menaik berdasarkan ID (in-order)
+    // F.S. : mengembalikan array seluruh member terurut menaik berdasarkan ID (in-order)
     @Override
-    public List<Member> ambilSemua() {
-        List<Member> hasil = new ArrayList<>();
-        isiInOrder(bst.getRoot(), hasil);
+    public Member[] ambilSemua() {
+        int total = bst.jumlahNode();
+        Member[] hasil = new Member[total];
+        int[] index = new int[1];
+        isiInOrder(bst.getRoot(), hasil, index);
         return hasil;
     }
 
-    // I.S. : node adalah akar subtree (boleh null), hasil sudah dibuat
-    // F.S. : member pada subtree ditambahkan ke hasil secara in-order
-    private void isiInOrder(NodeBST node, List<Member> hasil) {
+    // I.S. : node adalah akar subtree (boleh null), hasil dan index sudah dibuat
+    // F.S. : member pada subtree ditambahkan ke array hasil secara in-order
+    private void isiInOrder(NodeBST node, Member[] hasil, int[] index) {
         if (node != null) {
-            isiInOrder(node.getLeft(), hasil);
-            hasil.add(node.getData());
-            isiInOrder(node.getRight(), hasil);
+            isiInOrder(node.getLeft(), hasil, index);
+            if (index[0] < hasil.length) {
+                hasil[index[0]] = node.getData();
+                index[0]++;
+            }
+            isiInOrder(node.getRight(), hasil, index);
         }
     }
 
@@ -71,23 +72,24 @@ public class MemberRepository implements IRepositoryMember {
     // F.S. : member dinonaktifkan; jika hapusDariBst true node-nya juga dihapus dari BST.
     //        Mengembalikan true jika member ditemukan
     public boolean nonaktifkanMember(String id, boolean hapusDariBst) {
-        if (id == null) {
-            return false;
+        boolean ditemukan = false;
+        if (id != null) {
+            Member member = bst.cari(id.trim());
+            if (member != null) {
+                member.nonaktifkan();
+                if (hapusDariBst) {
+                    bst.hapus(member.getId());
+                }
+                ditemukan = true;
+            }
         }
-        Member member = bst.cari(id.trim());
-        if (member == null) {
-            return false;
-        }
-        member.nonaktifkan();
-        if (hapusDariBst) {
-            bst.hapus(member.getId());
-        }
-        return true;
+        return ditemukan;
     }
 
     // I.S. : repository terdefinisi
     // F.S. : member dinonaktifkan lalu node-nya dihapus dari BST.
     //        Mengembalikan true jika member ditemukan
+    @Override
     public boolean hapusById(String id) {
         return nonaktifkanMember(id, true);
     }
@@ -138,8 +140,9 @@ public class MemberRepository implements IRepositoryMember {
     // F.S. : mengembalikan jumlah member yang berstatus aktif
     public int jumlahAktif() {
         int jumlah = 0;
-        for (Member m : ambilSemua()) {
-            if (m.isAktif()) {
+        Member[] semua = ambilSemua();
+        for (int i = 0; i < semua.length; i++) {
+            if (semua[i].isAktif()) {
                 jumlah++;
             }
         }

@@ -7,12 +7,12 @@ import model.entity.Member;
 
 public class MemberView {
 
-    private Scanner scanner;
+    private final Scanner scanner;
 
     // I.S. : -
     // F.S. : MemberView terbentuk dengan Scanner membaca dari System.in
     public MemberView() {
-        scanner = new Scanner(System.in);
+        this.scanner = new Scanner(System.in);
     }
 
     // I.S. : scanner boleh terdefinisi atau null
@@ -44,7 +44,10 @@ public class MemberView {
     // F.S. : prompt tercetak dan mengembalikan teks yang diketik pengguna
     public String bacaString(String prompt) {
         System.out.print(prompt);
-        return scanner.nextLine().trim();
+        if (scanner.hasNextLine()) {
+            return scanner.nextLine().trim();
+        }
+        return "";
     }
 
     // I.S. : prompt terdefinisi
@@ -85,13 +88,15 @@ public class MemberView {
             System.out.println("(Member tidak ditemukan)");
         } else {
             String status = member.isAktif() ? "AKTIF" : "NONAKTIF";
+            Kelas[] kelasDiikuti = member.getKelasTerdaftar();
             System.out.println("Nomor Member : " + member.getId());
             System.out.println("Nama         : " + member.getNama());
             System.out.println("Paket        : " + member.getJenisPaket());
             System.out.println("Status       : " + status);
             System.out.println("Masa Aktif   : " + member.getMasaAktifHari() + " hari");
-            System.out.println("Jumlah Kelas : " + member.getKelasTerdaftar().size());
-            for (Kelas k : member.getKelasTerdaftar()) {
+            System.out.println("Jumlah Kelas : " + kelasDiikuti.length);
+            for (int i = 0; i < kelasDiikuti.length; i++) {
+                Kelas k = kelasDiikuti[i];
                 System.out.println("  - [" + k.getId() + "] " + k.getNama());
             }
         }

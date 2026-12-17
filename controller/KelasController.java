@@ -1,12 +1,10 @@
 package controller;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import model.entity.Kelas;
 import model.entity.Member;
 import service.KelasService;
 import service.KelasService.InfoJadwal;
+import service.KelasService.JadwalHarian;
 import service.QueueService.HasilPendaftaran;
 import service.QueueService.PromosiInfo;
 import view.KelasView;
@@ -103,6 +101,8 @@ public class KelasController {
         return true;
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : kelas baru ditambahkan ke service dan pesan konfirmasi tercetak
     private void handleTambahKelas() {
         InputKelas input = view.inputDataKelas();
         InfoJadwal tersimpan = service.tambahKelas(
@@ -116,6 +116,8 @@ public class KelasController {
         view.tampilkanPesan("Kelas berhasil ditambahkan: " + tersimpan);
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : daftar seluruh kelas atau kelas pada hari tertentu tercetak
     private void handleLihatDaftarKelas() {
         String filterHari = view.bacaString("Filter hari (Senin..Minggu, Enter untuk semua): ");
         if (filterHari.isEmpty() || "semua".equalsIgnoreCase(filterHari)) {
@@ -126,6 +128,8 @@ public class KelasController {
         }
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : detail kelas dan daftar pesertanya tercetak, atau pesan tidak ditemukan
     private void handleCariKelas() {
         String idKelas = view.bacaString("Masukkan ID Kelas: ");
         Kelas kelas = service.cariKelas(idKelas);
@@ -134,16 +138,20 @@ public class KelasController {
             return;
         }
         InfoJadwal info = service.getInfoJadwal(idKelas);
-        List<Member> peserta = service.getPesertaKelas(idKelas);
+        Member[] peserta = service.getPesertaKelas(idKelas);
         view.tampilkanDetailKelas(info, peserta);
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : kelas beserta seluruh relasinya terhapus dan pesan konfirmasi tercetak
     private void handleHapusKelas() {
         String idKelas = view.bacaString("Masukkan ID Kelas yang akan dihapus: ");
         service.hapusKelas(idKelas);
         view.tampilkanPesan("Kelas '" + idKelas + "' beserta seluruh relasinya berhasil dihapus.");
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : member baru ditambahkan ke MLL dan BST serta pesan konfirmasi tercetak
     private void handleTambahMember() {
         InputMember input = view.inputDataMember();
         Member tersimpan = service.tambahMember(input.id, input.nama, input.paket);
@@ -151,15 +159,19 @@ public class KelasController {
                 tersimpan.getId(), tersimpan.getNama(), tersimpan.getJenisPaket()));
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : member dihapus beserta relasinya dan antrean kelas terdampak dipromosikan
     private void handleHapusMember() {
         String idMember = view.bacaString("Masukkan ID Member yang akan dihapus: ");
-        List<PromosiInfo> promosi = service.hapusMemberDanPromosi(idMember);
+        PromosiInfo[] promosi = service.hapusMemberDanPromosi(idMember);
         view.tampilkanPesan("Member '" + idMember + "' beserta seluruh relasi kelasnya berhasil dihapus.");
-        for (PromosiInfo info : promosi) {
-            view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + info);
+        for (int i = 0; i < promosi.length; i++) {
+            view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + promosi[i]);
         }
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : member didaftarkan ke kelas atau masuk antrean prioritas jika penuh
     private void handleDaftarkanMember() {
         String idKelas = view.bacaString("Masukkan ID Kelas  : ");
         String idMember = view.bacaString("Masukkan ID Member : ");
@@ -175,18 +187,22 @@ public class KelasController {
         }
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : pendaftaran member dibatalkan dan antrean teratas dipromosikan bila tersedia
     private void handleBatalkanPendaftaran() {
         String idKelas = view.bacaString("Masukkan ID Kelas  : ");
         String idMember = view.bacaString("Masukkan ID Member : ");
-        Optional<Member> pengganti = service.batalkanPendaftaranDanPromosi(idKelas, idMember);
+        Member pengganti = service.batalkanPendaftaranDanPromosi(idKelas, idMember);
         view.tampilkanPesan("Pendaftaran member '" + idMember + "' di kelas '" + idKelas + "' dibatalkan.");
-        if (pengganti.isPresent()) {
-            Member m = pengganti.get();
+        if (pengganti != null) {
             view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: ["
-                    + m.getId() + "] " + m.getNama() + " (Paket: " + m.getJenisPaket() + ").");
+                    + pengganti.getId() + "] " + pengganti.getNama()
+                    + " (Paket: " + pengganti.getJenisPaket() + ").");
         }
     }
 
+    // I.S. : view dan service terdefinisi
+    // F.S. : daftar seluruh member atau jadwal kelas seorang member (harian/mingguan) tercetak
     private void handleLihatDaftarMember() {
         String idMember = view.bacaString("Filter ID Member (Enter untuk semua member): ");
         if (idMember.isEmpty() || "semua".equalsIgnoreCase(idMember)) {
@@ -200,11 +216,11 @@ public class KelasController {
         }
         String hari = view.bacaString("Filter hari (Senin..Minggu, Enter untuk semua jadwal): ");
         if (hari.isEmpty() || "semua".equalsIgnoreCase(hari)) {
-            Map<String, List<InfoJadwal>> jadwalMingguan = service.getJadwalMingguanMember(idMember);
+            JadwalHarian[] jadwalMingguan = service.getJadwalMingguanMember(idMember);
             view.tampilkanJadwalMingguan(member, jadwalMingguan);
         } else {
             String hariNormal = KelasService.normalisasiHari(hari);
-            List<InfoJadwal> jadwal = service.getJadwalMemberPerHari(idMember, hariNormal);
+            InfoJadwal[] jadwal = service.getJadwalMemberPerHari(idMember, hariNormal);
             view.tampilkanJadwalPerHari(member, hariNormal, jadwal);
         }
     }

@@ -17,4 +17,11 @@ public class KebijakanReguler implements KebijakanPaket {
     public int getBatasKelas() {
         return 2;
     }
+
+    // I.S. : -
+    // F.S. : mengembalikan bobot prioritas antrean untuk paket Reguler (1)
+    @Override
+    public int getPrioritasAntrean() {
+        return 1;
+    }
 }
