@@ -1,11 +1,6 @@
 package controller;
 
-import java.util.List;
-import java.util.Optional;
 import model.entity.Member;
-import model.entity.MemberPremium;
-import model.entity.MemberReguler;
-import model.entity.MemberVIP;
 import repository.MemberRepository;
 import service.MemberService;
 import service.QueueService.PromosiInfo;
@@ -13,9 +8,9 @@ import view.MemberView;
 
 public class MemberController {
 
-    private MemberRepository repository;
-    private MemberService service;
-    private MemberView view;
+    private final MemberRepository repository;
+    private final MemberService service;
+    private final MemberView view;
 
     // I.S. : -
     // F.S. : MemberController terbentuk dengan repository, service, dan view default
@@ -102,12 +97,12 @@ public class MemberController {
         String id = view.bacaString("Nomor Member (mis. M001)   : ");
         String nama = view.bacaString("Nama Member                : ");
         String paket = view.bacaString("Paket (Reguler/Premium/VIP): ");
-        Member baru = buatMember(id, nama, paket);
-        if (baru == null) {
-            view.tampilkanError("Paket tidak valid. Gunakan Reguler, Premium, atau VIP.");
-        } else {
+        try {
+            Member baru = Member.buatSesuaiPaket(id, nama, paket);
             service.daftarkanMember(baru);
             view.tampilkanPesan("Member " + baru.getId() + " berhasil didaftarkan.");
+        } catch (IllegalArgumentException e) {
+            view.tampilkanError(e.getMessage());
         }
     }
 
@@ -115,9 +110,9 @@ public class MemberController {
     // F.S. : detail member tercetak (atau pesan tidak ditemukan)
     private void prosesCari() {
         String id = view.bacaString("Nomor Member yang dicari: ");
-        Optional<Member> hasil = repository.cariById(id);
-        if (hasil.isPresent()) {
-            view.tampilkanDetailMember(hasil.get());
+        Member hasil = repository.cariById(id);
+        if (hasil != null) {
+            view.tampilkanDetailMember(hasil);
         } else {
             view.tampilkanError("Member " + id + " tidak ditemukan.");
         }
@@ -127,11 +122,11 @@ public class MemberController {
     // F.S. : member dinonaktifkan dan antrean dipromosikan; dihapus dari BST & MLL jika disetujui
     private void prosesNonaktifAtauHapus() {
         String id = view.bacaString("Nomor Member yang dinonaktifkan/dihapus: ");
-        if (!repository.cariById(id).isPresent()) {
+        if (repository.cariById(id) == null) {
             view.tampilkanError("Member " + id + " tidak ditemukan.");
             return;
         }
-        List<PromosiInfo> promosi = service.nonaktifkanMemberDanPromosi(id);
+        PromosiInfo[] promosi = service.nonaktifkanMemberDanPromosi(id);
         if (view.bacaKonfirmasi("Hapus juga data member secara permanen dari BST & MLL?")) {
             repository.hapusById(id);
             if (service.getKelasService() != null) {
@@ -141,21 +136,8 @@ public class MemberController {
         } else {
             view.tampilkanPesan("Member " + id + " dinonaktifkan (data tetap tersimpan di BST).");
         }
-        for (PromosiInfo info : promosi) {
-            view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + info);
+        for (int i = 0; i < promosi.length; i++) {
+            view.tampilkanPesan("Kursi kosong diisi otomatis dari antrean: " + promosi[i]);
         }
-    }
-
-    // I.S. : id, nama, paket terdefinisi
-    // F.S. : mengembalikan Member sesuai paket, null jika paket tidak dikenal
-    private Member buatMember(String id, String nama, String paket) {
-        if (paket.equalsIgnoreCase("Reguler")) {
-            return new MemberReguler(id, nama);
-        } else if (paket.equalsIgnoreCase("Premium")) {
-            return new MemberPremium(id, nama);
-        } else if (paket.equalsIgnoreCase("VIP")) {
-            return new MemberVIP(id, nama);
-        }
-        return null;
     }
 }

@@ -1,11 +1,5 @@
 package service;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import model.Interface.KebijakanPaket;
 import model.adt.queue.NodeQueue;
 import model.adt.queue.QueuePrioritas;
@@ -30,6 +24,8 @@ public class QueueService {
         private final Kelas kelas;
         private final Member member;
 
+        // I.S. : kelas dan member terdefinisi
+        // F.S. : objek HasilPendaftaran terbentuk
         public HasilPendaftaran(boolean langsungTerdaftar, int posisiAntrean, Kelas kelas, Member member) {
             this.langsungTerdaftar = langsungTerdaftar;
             this.posisiAntrean = posisiAntrean;
@@ -37,22 +33,32 @@ public class QueueService {
             this.member = member;
         }
 
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan true jika member langsung terdaftar ke kelas
         public boolean isLangsungTerdaftar() {
             return langsungTerdaftar;
         }
 
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan true jika member masuk antrean tunggu
         public boolean isMasukAntrean() {
             return !langsungTerdaftar;
         }
 
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan posisi antrean (0 jika langsung terdaftar)
         public int getPosisiAntrean() {
             return posisiAntrean;
         }
 
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan objek Kelas
         public Kelas getKelas() {
             return kelas;
         }
 
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan objek Member
         public Member getMember() {
             return member;
         }
@@ -65,19 +71,27 @@ public class QueueService {
         private final Kelas kelas;
         private final Member member;
 
+        // I.S. : kelas dan member terdefinisi
+        // F.S. : objek PromosiInfo terbentuk
         public PromosiInfo(Kelas kelas, Member member) {
             this.kelas = kelas;
             this.member = member;
         }
 
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan objek Kelas
         public Kelas getKelas() {
             return kelas;
         }
 
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan objek Member yang dipromosikan
         public Member getMember() {
             return member;
         }
 
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan ringkasan teks promosi antrean
         @Override
         public String toString() {
             return String.format("[%s] %s -> [%s] %s (Paket: %s)",
@@ -86,13 +100,58 @@ public class QueueService {
         }
     }
 
+    /**
+     * Pasangan Kelas beserta daftar NodeQueue antrean tunggunya.
+     */
+    public static class AntreanKelasInfo {
+        private final Kelas kelas;
+        private final NodeQueue[] daftarAntrean;
+
+        // I.S. : kelas dan daftarAntrean terdefinisi
+        // F.S. : objek AntreanKelasInfo terbentuk
+        public AntreanKelasInfo(Kelas kelas, NodeQueue[] daftarAntrean) {
+            this.kelas = kelas;
+            this.daftarAntrean = daftarAntrean;
+        }
+
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan objek Kelas
+        public Kelas getKelas() {
+            return kelas;
+        }
+
+        // I.S. : objek terdefinisi
+        // F.S. : mengembalikan array NodeQueue pada antrean kelas
+        public NodeQueue[] getDaftarAntrean() {
+            return daftarAntrean;
+        }
+    }
+
+    private static class NodeSlotAntrean {
+        private final String kelasKey;
+        private final QueuePrioritas queue;
+        private NodeSlotAntrean next;
+
+        // I.S. : kelasKey dan queue terdefinisi
+        // F.S. : slot antrean terbentuk
+        NodeSlotAntrean(String kelasKey, QueuePrioritas queue) {
+            this.kelasKey = kelasKey;
+            this.queue = queue;
+            this.next = null;
+        }
+    }
+
     private final KelasService kelasService;
-    private final Map<String, QueuePrioritas> antreanPerKelas = new LinkedHashMap<>();
+    private NodeSlotAntrean headAntrean;
 
     // I.S. : kelasService tidak null
     // F.S. : QueueService terbentuk dan terpasang pada kelasService
     public QueueService(KelasService kelasService) {
-        this.kelasService = Objects.requireNonNull(kelasService, "KelasService tidak boleh null");
+        if (kelasService == null) {
+            throw new IllegalArgumentException("KelasService tidak boleh null");
+        }
+        this.kelasService = kelasService;
+        this.headAntrean = null;
         this.kelasService.setQueueService(this);
     }
 
@@ -147,6 +206,8 @@ public class QueueService {
         return enqueueInternal(kelas, member);
     }
 
+    // I.S. : kelas dan member terdefinisi serta layak mengantre
+    // F.S. : member masuk ke QueuePrioritas milik kelas dan posisi 1-based dikembalikan
     private int enqueueInternal(Kelas kelas, Member member) {
         QueuePrioritas queue = ambilAtauBuatAntrean(kelas.getId());
         if (queue.mengandung(member.getId())) {
@@ -159,12 +220,12 @@ public class QueueService {
     }
 
     // I.S. : idKelas terdaftar
-    // F.S. : member prioritas tertinggi dikeluarkan dari antrean tanpa didaftarkan ke kelas
-    public Optional<Member> dequeue(String idKelas) {
+    // F.S. : member prioritas tertinggi dikeluarkan dari antrean tanpa didaftarkan ke kelas (null jika kosong)
+    public Member dequeue(String idKelas) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         wajibAdaKelas(kelasId);
-        QueuePrioritas queue = antreanPerKelas.get(kelasId.toLowerCase());
-        Optional<Member> hasil = Optional.empty();
+        QueuePrioritas queue = cariAntrean(kelasId);
+        Member hasil = null;
         if (queue != null && !queue.kosong()) {
             hasil = queue.keluarkan();
         }
@@ -173,31 +234,28 @@ public class QueueService {
 
     // I.S. : idKelas valid
     // F.S. : jika ada kursi kosong dan kandidat layak di antrean, kandidat dikeluarkan lalu didaftarkan ke kelas
-    public Optional<Member> promosikanDariAntrean(String idKelas) {
+    public Member promosikanDariAntrean(String idKelas) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         Kelas kelas = kelasService.cariKelas(kelasId);
-        Optional<Member> dipromosikan = Optional.empty();
+        Member dipromosikan = null;
 
         if (kelas != null) {
-            QueuePrioritas queue = antreanPerKelas.get(kelas.getId().toLowerCase());
+            QueuePrioritas queue = cariAntrean(kelas.getId());
             if (queue != null && !queue.kosong()) {
                 KelasRepository repo = kelasService.getRepository();
-                while (!dipromosikan.isPresent()
+                while (dipromosikan == null
                         && !queue.kosong()
                         && repo.hitungPesertaKelas(kelas.getId()) < kelas.getKapasitas()
                         && !kelas.isPenuh()) {
-                    Optional<Member> kandidatOpt = queue.keluarkan();
-                    if (kandidatOpt.isPresent()) {
-                        Member kandidat = kandidatOpt.get();
-                        if (layakDipromosikan(kelas, kandidat, repo)) {
-                            if (!kelas.memilikiAnggota(kandidat)) {
-                                kelas.tambahAnggota(kandidat);
-                            }
-                            if (repo.tambahRelasi(kelas.getId(), kandidat.getId())) {
-                                dipromosikan = Optional.of(kandidat);
-                            } else {
-                                kelas.hapusAnggota(kandidat);
-                            }
+                    Member kandidat = queue.keluarkan();
+                    if (kandidat != null && layakDipromosikan(kelas, kandidat, repo)) {
+                        if (!kelas.memilikiAnggota(kandidat)) {
+                            kelas.tambahAnggota(kandidat);
+                        }
+                        if (repo.tambahRelasi(kelas.getId(), kandidat.getId())) {
+                            dipromosikan = kandidat;
+                        } else {
+                            kelas.hapusAnggota(kandidat);
                         }
                     }
                 }
@@ -207,18 +265,26 @@ public class QueueService {
     }
 
     // I.S. : daftarKelas boleh null
-    // F.S. : mencoba mempromosikan antrean pada setiap kelas dalam daftar dan mengembalikan hasilnya
-    public List<PromosiInfo> promosikanUntukKelas(List<Kelas> daftarKelas) {
-        List<PromosiInfo> hasil = new ArrayList<>();
-        if (daftarKelas != null) {
-            for (Kelas kelas : daftarKelas) {
-                if (kelas != null) {
-                    Optional<Member> dipromosikan = promosikanDariAntrean(kelas.getId());
-                    if (dipromosikan.isPresent()) {
-                        hasil.add(new PromosiInfo(kelas, dipromosikan.get()));
-                    }
+    // F.S. : mencoba mempromosikan antrean pada setiap kelas dalam daftar dan mengembalikan array hasilnya
+    public PromosiInfo[] promosikanUntukKelas(Kelas[] daftarKelas) {
+        if (daftarKelas == null || daftarKelas.length == 0) {
+            return new PromosiInfo[0];
+        }
+        PromosiInfo[] sementara = new PromosiInfo[daftarKelas.length];
+        int jumlah = 0;
+        for (int i = 0; i < daftarKelas.length; i++) {
+            Kelas kelas = daftarKelas[i];
+            if (kelas != null) {
+                Member dipromosikan = promosikanDariAntrean(kelas.getId());
+                if (dipromosikan != null) {
+                    sementara[jumlah] = new PromosiInfo(kelas, dipromosikan);
+                    jumlah++;
                 }
             }
+        }
+        PromosiInfo[] hasil = new PromosiInfo[jumlah];
+        for (int i = 0; i < jumlah; i++) {
+            hasil[i] = sementara[i];
         }
         return hasil;
     }
@@ -229,7 +295,7 @@ public class QueueService {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         String memberId = wajibIsi(idMember, "ID Member");
         wajibAdaKelas(kelasId);
-        QueuePrioritas queue = antreanPerKelas.get(kelasId.toLowerCase());
+        QueuePrioritas queue = cariAntrean(kelasId);
         boolean hasil = false;
         if (queue != null) {
             hasil = queue.hapusById(memberId);
@@ -243,10 +309,12 @@ public class QueueService {
         int terhapus = 0;
         if (idMember != null && !idMember.trim().isEmpty()) {
             String target = idMember.trim();
-            for (QueuePrioritas queue : antreanPerKelas.values()) {
-                if (queue.hapusById(target)) {
+            NodeSlotAntrean curr = headAntrean;
+            while (curr != null) {
+                if (curr.queue.hapusById(target)) {
                     terhapus++;
                 }
+                curr = curr.next;
             }
         }
         return terhapus;
@@ -256,9 +324,24 @@ public class QueueService {
     // F.S. : seluruh antrean kelas dihapus dan dibersihkan
     public void hapusAntreanKelas(String idKelas) {
         if (idKelas != null && !idKelas.trim().isEmpty()) {
-            QueuePrioritas queue = antreanPerKelas.remove(idKelas.trim().toLowerCase());
-            if (queue != null) {
-                queue.bersihkan();
+            String key = idKelas.trim().toLowerCase();
+            NodeSlotAntrean prev = null;
+            NodeSlotAntrean curr = headAntrean;
+            boolean ketemu = false;
+            while (curr != null && !ketemu) {
+                if (curr.kelasKey.equals(key)) {
+                    if (prev == null) {
+                        headAntrean = curr.next;
+                    } else {
+                        prev.next = curr.next;
+                    }
+                    curr.next = null;
+                    curr.queue.bersihkan();
+                    ketemu = true;
+                } else {
+                    prev = curr;
+                    curr = curr.next;
+                }
             }
         }
     }
@@ -268,18 +351,19 @@ public class QueueService {
     public QueuePrioritas getAntreanKelas(String idKelas) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
         wajibAdaKelas(kelasId);
-        return antreanPerKelas.getOrDefault(kelasId.toLowerCase(), new QueuePrioritas());
+        QueuePrioritas queue = cariAntrean(kelasId);
+        return queue != null ? queue : new QueuePrioritas();
     }
 
     // I.S. : idKelas terdaftar
-    // F.S. : mengembalikan daftar NodeQueue pada antrean kelas
-    public List<NodeQueue> getDaftarAntrean(String idKelas) {
+    // F.S. : mengembalikan array NodeQueue pada antrean kelas
+    public NodeQueue[] getDaftarAntrean(String idKelas) {
         return getAntreanKelas(idKelas).getDaftarNode();
     }
 
     // I.S. : idKelas terdaftar
-    // F.S. : mengembalikan kandidat teratas pada antrean kelas tanpa menghapusnya
-    public Optional<Member> lihatBerikutnya(String idKelas) {
+    // F.S. : mengembalikan kandidat teratas pada antrean kelas tanpa menghapusnya (null jika kosong)
+    public Member lihatBerikutnya(String idKelas) {
         return getAntreanKelas(idKelas).lihatBerikutnya();
     }
 
@@ -287,7 +371,7 @@ public class QueueService {
     // F.S. : mengembalikan jumlah member dalam antrean kelas
     public int hitungUkuranAntrean(String idKelas) {
         String kelasId = wajibIsi(idKelas, "ID Kelas");
-        QueuePrioritas queue = antreanPerKelas.get(kelasId.toLowerCase());
+        QueuePrioritas queue = cariAntrean(kelasId);
         return queue != null ? queue.ukuran() : 0;
     }
 
@@ -295,20 +379,24 @@ public class QueueService {
     // F.S. : mengembalikan total member yang sedang mengantre di semua kelas
     public int hitungTotalAntreanSemuaKelas() {
         int total = 0;
-        for (QueuePrioritas queue : antreanPerKelas.values()) {
-            total += queue.ukuran();
+        NodeSlotAntrean curr = headAntrean;
+        while (curr != null) {
+            total += curr.queue.ukuran();
+            curr = curr.next;
         }
         return total;
     }
 
     // I.S. : service terdefinisi
-    // F.S. : mengembalikan peta seluruh kelas beserta daftar node antreannya
-    public Map<Kelas, List<NodeQueue>> getSemuaAntreanPerKelas() {
-        Map<Kelas, List<NodeQueue>> hasil = new LinkedHashMap<>();
-        for (Kelas kelas : kelasService.getSemuaKelas()) {
-            QueuePrioritas queue = antreanPerKelas.get(kelas.getId().toLowerCase());
-            List<NodeQueue> nodes = queue != null ? queue.getDaftarNode() : new ArrayList<>();
-            hasil.put(kelas, nodes);
+    // F.S. : mengembalikan array seluruh kelas beserta daftar node antreannya
+    public AntreanKelasInfo[] getSemuaAntreanPerKelas() {
+        Kelas[] semuaKelas = kelasService.getSemuaKelas();
+        AntreanKelasInfo[] hasil = new AntreanKelasInfo[semuaKelas.length];
+        for (int i = 0; i < semuaKelas.length; i++) {
+            Kelas kelas = semuaKelas[i];
+            QueuePrioritas queue = cariAntrean(kelas.getId());
+            NodeQueue[] nodes = queue != null ? queue.getDaftarNode() : new NodeQueue[0];
+            hasil[i] = new AntreanKelasInfo(kelas, nodes);
         }
         return hasil;
     }
@@ -317,11 +405,45 @@ public class QueueService {
     // HELPER INTERNAL
     // =========================================================================
 
-    private QueuePrioritas ambilAtauBuatAntrean(String idKelas) {
-        String key = idKelas.toLowerCase();
-        return antreanPerKelas.computeIfAbsent(key, k -> new QueuePrioritas());
+    // I.S. : idKelas tidak null/kosong
+    // F.S. : mengembalikan QueuePrioritas untuk idKelas atau null jika belum ada
+    private QueuePrioritas cariAntrean(String idKelas) {
+        String key = idKelas.trim().toLowerCase();
+        NodeSlotAntrean curr = headAntrean;
+        QueuePrioritas hasil = null;
+        while (curr != null && hasil == null) {
+            if (curr.kelasKey.equals(key)) {
+                hasil = curr.queue;
+            } else {
+                curr = curr.next;
+            }
+        }
+        return hasil;
     }
 
+    // I.S. : idKelas tidak null/kosong
+    // F.S. : mengembalikan QueuePrioritas milik kelas, membuat baru jika belum ada
+    private QueuePrioritas ambilAtauBuatAntrean(String idKelas) {
+        String key = idKelas.trim().toLowerCase();
+        QueuePrioritas queue = cariAntrean(key);
+        if (queue == null) {
+            queue = new QueuePrioritas();
+            NodeSlotAntrean baru = new NodeSlotAntrean(key, queue);
+            if (headAntrean == null) {
+                headAntrean = baru;
+            } else {
+                NodeSlotAntrean curr = headAntrean;
+                while (curr.next != null) {
+                    curr = curr.next;
+                }
+                curr.next = baru;
+            }
+        }
+        return queue;
+    }
+
+    // I.S. : idKelas tidak kosong
+    // F.S. : mengembalikan Kelas jika terdaftar, atau melempar IllegalArgumentException
     private Kelas wajibAdaKelas(String idKelas) {
         Kelas kelas = kelasService.cariKelas(idKelas);
         if (kelas == null) {
@@ -330,6 +452,8 @@ public class QueueService {
         return kelas;
     }
 
+    // I.S. : idMember tidak kosong
+    // F.S. : mengembalikan Member jika terdaftar, atau melempar IllegalArgumentException
     private Member wajibAdaMember(String idMember) {
         Member member = kelasService.cariMember(idMember);
         if (member == null) {
@@ -338,6 +462,8 @@ public class QueueService {
         return member;
     }
 
+    // I.S. : kelas dan member terdefinisi
+    // F.S. : memvalidasi status aktif, belum terdaftar di kelas, dan batas kelas sesuai paket
     private void validasiKelayakanMemberUntukKelas(Kelas kelas, Member member) {
         if (!member.isAktif() || member.getMasaAktifHari() <= 0) {
             throw new IllegalStateException("Member '" + member.getNama() + "' tidak aktif.");
@@ -359,6 +485,8 @@ public class QueueService {
         }
     }
 
+    // I.S. : kelas, kandidat, repo terdefinisi
+    // F.S. : mengembalikan true jika kandidat masih aktif, terdaftar di MLL, dan memenuhi batas paket
     private boolean layakDipromosikan(Kelas kelas, Member kandidat, KelasRepository repo) {
         boolean layak = true;
         if (kandidat == null || !kandidat.isAktif() || kandidat.getMasaAktifHari() <= 0) {
@@ -378,13 +506,15 @@ public class QueueService {
         return layak;
     }
 
+    // I.S. : queue dan idMember terdefinisi
+    // F.S. : mengembalikan posisi 1-based member pada antrean
     private int hitungPosisiMember(QueuePrioritas queue, String idMember) {
-        List<NodeQueue> nodes = queue.getDaftarNode();
-        int posisi = nodes.size();
+        NodeQueue[] nodes = queue.getDaftarNode();
+        int posisi = nodes.length;
         boolean ketemu = false;
         int i = 0;
-        while (i < nodes.size() && !ketemu) {
-            if (nodes.get(i).getData().getId().equalsIgnoreCase(idMember)) {
+        while (i < nodes.length && !ketemu) {
+            if (nodes[i].getData().getId().equalsIgnoreCase(idMember)) {
                 posisi = i + 1;
                 ketemu = true;
             } else {
@@ -394,6 +524,8 @@ public class QueueService {
         return posisi;
     }
 
+    // I.S. : value dan namaField terdefinisi
+    // F.S. : mengembalikan teks ter-trim jika tidak kosong
     private static String wajibIsi(String value, String namaField) {
         if (value == null || value.trim().isEmpty()) {
             throw new IllegalArgumentException(namaField + " tidak boleh kosong.");

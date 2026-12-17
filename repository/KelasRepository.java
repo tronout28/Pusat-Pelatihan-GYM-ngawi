@@ -1,6 +1,5 @@
 package repository;
 
-import java.util.List;
 import model.adt.mll.MLL;
 import model.adt.mll.NodeChild;
 import model.adt.mll.NodeParent;
@@ -143,27 +142,27 @@ public class KelasRepository {
     // =========================================================================
 
     // I.S. : repository terdefinisi
-    // F.S. : mengembalikan daftar seluruh Kelas (Child) di MLL
-    public List<Kelas> getSemuaKelas() {
-        return mll.getAllChild();
+    // F.S. : mengembalikan array seluruh Kelas (Child) di MLL
+    public Kelas[] getSemuaKelas() {
+        return keArrayKelas(mll.getAllChild());
     }
 
     // I.S. : repository terdefinisi
-    // F.S. : mengembalikan daftar seluruh Member (Parent) di MLL
-    public List<Member> getSemuaMember() {
-        return mll.getAllParent();
+    // F.S. : mengembalikan array seluruh Member (Parent) di MLL
+    public Member[] getSemuaMember() {
+        return keArrayMember(mll.getAllParent());
     }
 
     // I.S. : repository terdefinisi
-    // F.S. : mengembalikan daftar Member (Parent) yang mengikuti Kelas (Child)
-    public List<Member> getMemberDiKelas(String idKelas) {
-        return mll.getParentDariChild(cariNodeKelas(idKelas));
+    // F.S. : mengembalikan array Member (Parent) yang mengikuti Kelas (Child)
+    public Member[] getMemberDiKelas(String idKelas) {
+        return keArrayMember(mll.getParentDariChild(cariNodeKelas(idKelas)));
     }
 
     // I.S. : repository terdefinisi
-    // F.S. : mengembalikan daftar Kelas (Child) yang diikuti Member (Parent)
-    public List<Kelas> getKelasDariMember(String idMember) {
-        return mll.getChildDariParent(cariNodeMember(idMember));
+    // F.S. : mengembalikan array Kelas (Child) yang diikuti Member (Parent)
+    public Kelas[] getKelasDariMember(String idMember) {
+        return keArrayKelas(mll.getChildDariParent(cariNodeMember(idMember)));
     }
 
     // I.S. : repository terdefinisi
@@ -221,6 +220,28 @@ public class KelasRepository {
         System.out.print(formatChildKeParent());
     }
 
+    // I.S. : raw berisi objek Kelas (tidak null)
+    // F.S. : mengembalikan array bertipe Kelas[] dengan elemen yang sama
+    private Kelas[] keArrayKelas(Object[] raw) {
+        Kelas[] hasil = new Kelas[raw.length];
+        for (int i = 0; i < raw.length; i++) {
+            hasil[i] = (Kelas) raw[i];
+        }
+        return hasil;
+    }
+
+    // I.S. : raw berisi objek Member (tidak null)
+    // F.S. : mengembalikan array bertipe Member[] dengan elemen yang sama
+    private Member[] keArrayMember(Object[] raw) {
+        Member[] hasil = new Member[raw.length];
+        for (int i = 0; i < raw.length; i++) {
+            hasil[i] = (Member) raw[i];
+        }
+        return hasil;
+    }
+
+    // I.S. : kelas boleh null
+    // F.S. : mengembalikan representasi ringkas kelas dalam format teks
     private String formatKelas(Kelas kelas) {
         String hasil = "-";
         if (kelas != null) {
@@ -231,6 +252,8 @@ public class KelasRepository {
         return hasil;
     }
 
+    // I.S. : member boleh null
+    // F.S. : mengembalikan representasi ringkas member dalam format teks
     private String formatMember(Member member) {
         String hasil = "-";
         if (member != null) {

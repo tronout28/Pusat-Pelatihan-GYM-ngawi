@@ -1,11 +1,5 @@
 package model.adt.mll;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.Predicate;
-
 /**
  * Implementasi ADT Multi-Linked List (MLL) model MLL-01 (relasi di dalam parent).
  * - Insert parent dilakukan di akhir (insertLast).
@@ -16,6 +10,19 @@ import java.util.function.Predicate;
  * @param <C> tipe data pada list child
  */
 public class MLL<P, C> {
+
+    public interface Kondisi<T> {
+        // I.S. : data terdefinisi
+        // F.S. : mengembalikan true jika data memenuhi kriteria pencarian
+        boolean cocok(T data);
+    }
+
+    public interface Formatter<T> {
+        // I.S. : data terdefinisi
+        // F.S. : mengembalikan representasi teks dari data
+        String format(T data);
+    }
+
     private NodeParent<P, C> firstParent;
     private NodeChild<C> firstChild;
 
@@ -113,17 +120,17 @@ public class MLL<P, C> {
     // I.S. : MLL terdefinisi
     // F.S. : mengembalikan NodeParent dengan data sama, atau null jika tidak ditemukan
     public NodeParent<P, C> cariParent(P data) {
-        return cariParentBy(item -> Objects.equals(item, data));
+        return cariParentBy(item -> data == null ? item == null : data.equals(item));
     }
 
-    // I.S. : MLL terdefinisi, predicate boleh null
-    // F.S. : mengembalikan NodeParent pertama yang memenuhi predicate, atau null jika tidak ada
-    public NodeParent<P, C> cariParentBy(Predicate<P> predicate) {
+    // I.S. : MLL terdefinisi, kondisi boleh null
+    // F.S. : mengembalikan NodeParent pertama yang memenuhi kondisi, atau null jika tidak ada
+    public NodeParent<P, C> cariParentBy(Kondisi<P> kondisi) {
         NodeParent<P, C> hasil = null;
-        if (predicate != null) {
+        if (kondisi != null) {
             NodeParent<P, C> curr = firstParent;
             while (curr != null && hasil == null) {
-                if (predicate.test(curr.getData())) {
+                if (kondisi.cocok(curr.getData())) {
                     hasil = curr;
                 } else {
                     curr = curr.getNext();
@@ -136,17 +143,17 @@ public class MLL<P, C> {
     // I.S. : MLL terdefinisi
     // F.S. : mengembalikan NodeChild dengan data sama, atau null jika tidak ditemukan
     public NodeChild<C> cariChild(C data) {
-        return cariChildBy(item -> Objects.equals(item, data));
+        return cariChildBy(item -> data == null ? item == null : data.equals(item));
     }
 
-    // I.S. : MLL terdefinisi, predicate boleh null
-    // F.S. : mengembalikan NodeChild pertama yang memenuhi predicate, atau null jika tidak ada
-    public NodeChild<C> cariChildBy(Predicate<C> predicate) {
+    // I.S. : MLL terdefinisi, kondisi boleh null
+    // F.S. : mengembalikan NodeChild pertama yang memenuhi kondisi, atau null jika tidak ada
+    public NodeChild<C> cariChildBy(Kondisi<C> kondisi) {
         NodeChild<C> hasil = null;
-        if (predicate != null) {
+        if (kondisi != null) {
             NodeChild<C> curr = firstChild;
             while (curr != null && hasil == null) {
-                if (predicate.test(curr.getData())) {
+                if (kondisi.cocok(curr.getData())) {
                     hasil = curr;
                 } else {
                     curr = curr.getNext();
@@ -185,6 +192,8 @@ public class MLL<P, C> {
         return cekRelasi(cariParent(parentData), cariChild(childData));
     }
 
+    // I.S. : MLL terdefinisi, target boleh null
+    // F.S. : mengembalikan true jika target ada di list parent
     private boolean containsParent(NodeParent<P, C> target) {
         boolean ditemukan = false;
         if (target != null) {
@@ -200,6 +209,8 @@ public class MLL<P, C> {
         return ditemukan;
     }
 
+    // I.S. : MLL terdefinisi, target boleh null
+    // F.S. : mengembalikan true jika target ada di list child
     private boolean containsChild(NodeChild<C> target) {
         boolean ditemukan = false;
         if (target != null) {
@@ -285,11 +296,13 @@ public class MLL<P, C> {
     }
 
     // I.S. : MLL terdefinisi
-    // F.S. : parent pertama yang memenuhi predicate beserta relasinya terhapus jika ditemukan
-    public boolean hapusParentBy(Predicate<P> predicate) {
-        return hapusParent(cariParentBy(predicate));
+    // F.S. : parent pertama yang memenuhi kondisi beserta relasinya terhapus jika ditemukan
+    public boolean hapusParentBy(Kondisi<P> kondisi) {
+        return hapusParent(cariParentBy(kondisi));
     }
 
+    // I.S. : parent tidak null
+    // F.S. : seluruh node relasi milik parent dilepaskan dan firstRelasi bernilai null
     private void clearRelasiParent(NodeParent<P, C> parent) {
         NodeRelasi<P, C> rel = parent.getFirstRelasi();
         while (rel != null) {
@@ -339,11 +352,13 @@ public class MLL<P, C> {
     }
 
     // I.S. : MLL terdefinisi
-    // F.S. : child pertama yang memenuhi predicate beserta seluruh relasinya terhapus jika ditemukan
-    public boolean hapusChildBy(Predicate<C> predicate) {
-        return hapusChild(cariChildBy(predicate));
+    // F.S. : child pertama yang memenuhi kondisi beserta seluruh relasinya terhapus jika ditemukan
+    public boolean hapusChildBy(Kondisi<C> kondisi) {
+        return hapusChild(cariChildBy(kondisi));
     }
 
+    // I.S. : parent dan targetChild tidak null
+    // F.S. : seluruh relasi pada parent yang menunjuk ke targetChild terhapus
     private void hapusSemuaRelasiKeChild(NodeParent<P, C> parent, NodeChild<C> targetChild) {
         NodeRelasi<P, C> prev = null;
         NodeRelasi<P, C> curr = parent.getFirstRelasi();
@@ -440,38 +455,47 @@ public class MLL<P, C> {
     // =========================================================================
 
     // I.S. : MLL terdefinisi
-    // F.S. : mengembalikan daftar seluruh data parent secara berurutan
-    public List<P> getAllParent() {
-        List<P> result = new ArrayList<>();
+    // F.S. : mengembalikan array seluruh data parent secara berurutan
+    public Object[] getAllParent() {
+        int total = hitungJumlahParent();
+        Object[] result = new Object[total];
         NodeParent<P, C> curr = firstParent;
-        while (curr != null) {
-            result.add(curr.getData());
+        int idx = 0;
+        while (curr != null && idx < total) {
+            result[idx] = curr.getData();
+            idx++;
             curr = curr.getNext();
         }
         return result;
     }
 
     // I.S. : MLL terdefinisi
-    // F.S. : mengembalikan daftar seluruh data child secara berurutan
-    public List<C> getAllChild() {
-        List<C> result = new ArrayList<>();
+    // F.S. : mengembalikan array seluruh data child secara berurutan
+    public Object[] getAllChild() {
+        int total = hitungJumlahChild();
+        Object[] result = new Object[total];
         NodeChild<C> curr = firstChild;
-        while (curr != null) {
-            result.add(curr.getData());
+        int idx = 0;
+        while (curr != null && idx < total) {
+            result[idx] = curr.getData();
+            idx++;
             curr = curr.getNext();
         }
         return result;
     }
 
     // I.S. : MLL terdefinisi, parent boleh null
-    // F.S. : mengembalikan daftar data child yang berelasi dengan parent
-    public List<C> getChildDariParent(NodeParent<P, C> parent) {
-        List<C> result = new ArrayList<>();
+    // F.S. : mengembalikan array data child yang berelasi dengan parent
+    public Object[] getChildDariParent(NodeParent<P, C> parent) {
+        int total = hitungJumlahChildDariParent(parent);
+        Object[] result = new Object[total];
         if (parent != null) {
             NodeRelasi<P, C> rel = parent.getFirstRelasi();
-            while (rel != null) {
+            int idx = 0;
+            while (rel != null && idx < total) {
                 if (rel.getChild() != null) {
-                    result.add(rel.getChild().getData());
+                    result[idx] = rel.getChild().getData();
+                    idx++;
                 }
                 rel = rel.getNext();
             }
@@ -480,14 +504,17 @@ public class MLL<P, C> {
     }
 
     // I.S. : MLL terdefinisi, child boleh null
-    // F.S. : mengembalikan daftar data parent yang berelasi dengan child
-    public List<P> getParentDariChild(NodeChild<C> child) {
-        List<P> result = new ArrayList<>();
+    // F.S. : mengembalikan array data parent yang berelasi dengan child
+    public Object[] getParentDariChild(NodeChild<C> child) {
+        int total = hitungJumlahParentDariChild(child);
+        Object[] result = new Object[total];
         if (child != null) {
             NodeParent<P, C> p = firstParent;
-            while (p != null) {
+            int idx = 0;
+            while (p != null && idx < total) {
                 if (cekRelasi(p, child)) {
-                    result.add(p.getData());
+                    result[idx] = p.getData();
+                    idx++;
                 }
                 p = p.getNext();
             }
@@ -503,23 +530,23 @@ public class MLL<P, C> {
 
     // I.S. : MLL terdefinisi, parentFormatter dan childFormatter boleh null
     // F.S. : mengembalikan teks relasi Parent -> Child
-    public String formatParentKeChild(Function<P, String> parentFormatter, Function<C, String> childFormatter) {
+    public String formatParentKeChild(Formatter<P> parentFormatter, Formatter<C> childFormatter) {
         String hasil;
         if (isEmptyParent()) {
             hasil = "(Tidak ada data parent)\n";
         } else {
-            Function<P, String> fmtP = parentFormatter != null ? parentFormatter : String::valueOf;
-            Function<C, String> fmtC = childFormatter != null ? childFormatter : String::valueOf;
+            Formatter<P> fmtP = parentFormatter != null ? parentFormatter : String::valueOf;
+            Formatter<C> fmtC = childFormatter != null ? childFormatter : String::valueOf;
             StringBuilder sb = new StringBuilder();
             NodeParent<P, C> p = firstParent;
             while (p != null) {
-                sb.append("Parent: ").append(fmtP.apply(p.getData())).append("\n");
+                sb.append("Parent: ").append(fmtP.format(p.getData())).append("\n");
                 NodeRelasi<P, C> rel = p.getFirstRelasi();
                 if (rel == null) {
                     sb.append("  -> (Belum ada relasi child)\n");
                 } else {
                     while (rel != null) {
-                        sb.append("  -> ").append(fmtC.apply(rel.getChild().getData())).append("\n");
+                        sb.append("  -> ").append(fmtC.format(rel.getChild().getData())).append("\n");
                         rel = rel.getNext();
                     }
                 }
@@ -538,23 +565,25 @@ public class MLL<P, C> {
 
     // I.S. : MLL terdefinisi, parentFormatter dan childFormatter boleh null
     // F.S. : mengembalikan teks relasi Child -> Parent
-    public String formatChildKeParent(Function<P, String> parentFormatter, Function<C, String> childFormatter) {
+    public String formatChildKeParent(Formatter<P> parentFormatter, Formatter<C> childFormatter) {
         String hasil;
         if (isEmptyChild()) {
             hasil = "(Tidak ada data child)\n";
         } else {
-            Function<P, String> fmtP = parentFormatter != null ? parentFormatter : String::valueOf;
-            Function<C, String> fmtC = childFormatter != null ? childFormatter : String::valueOf;
+            Formatter<P> fmtP = parentFormatter != null ? parentFormatter : String::valueOf;
+            Formatter<C> fmtC = childFormatter != null ? childFormatter : String::valueOf;
             StringBuilder sb = new StringBuilder();
             NodeChild<C> c = firstChild;
             while (c != null) {
-                sb.append("Child: ").append(fmtC.apply(c.getData())).append("\n");
-                List<P> parents = getParentDariChild(c);
-                if (parents.isEmpty()) {
+                sb.append("Child: ").append(fmtC.format(c.getData())).append("\n");
+                Object[] parents = getParentDariChild(c);
+                if (parents.length == 0) {
                     sb.append("  <- (Belum berelasi dengan parent)\n");
                 } else {
-                    for (P parentData : parents) {
-                        sb.append("  <- ").append(fmtP.apply(parentData)).append("\n");
+                    for (int i = 0; i < parents.length; i++) {
+                        @SuppressWarnings("unchecked")
+                        P parentData = (P) parents[i];
+                        sb.append("  <- ").append(fmtP.format(parentData)).append("\n");
                     }
                 }
                 c = c.getNext();

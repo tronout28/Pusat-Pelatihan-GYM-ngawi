@@ -16,6 +16,8 @@ public class MemberReguler extends Member {
         super(id, nama, new KebijakanReguler(), masaAktifHari);
     }
 
+    // I.S. : objek MemberReguler terdefinisi
+    // F.S. : mengembalikan "Reguler"
     @Override
     public String getJenisPaket() {
         return "Reguler";

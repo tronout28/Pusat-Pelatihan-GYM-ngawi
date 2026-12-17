@@ -17,4 +17,11 @@ public class KebijakanVIP implements KebijakanPaket {
     public int getBatasKelas() {
         return Integer.MAX_VALUE;
     }
+
+    // I.S. : -
+    // F.S. : mengembalikan bobot prioritas antrean untuk paket VIP (3)
+    @Override
+    public int getPrioritasAntrean() {
+        return 3;
+    }
 }

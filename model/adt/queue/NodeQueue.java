@@ -1,19 +1,12 @@
 package model.adt.queue;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.Objects;
 import model.entity.Member;
 
 /**
  * Node pada ADT QueuePrioritas yang menyimpan data Member,
- * bobot prioritas paket (VIP > Premium > Reguler), serta urutan/waktu daftar untuk FCFS.
+ * bobot prioritas paket, serta urutan/waktu daftar untuk FCFS.
  */
 public class NodeQueue {
-
-    private static final DateTimeFormatter FORMAT_WAKTU =
-            DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault());
 
     private final Member data;
     private final int prioritas;
@@ -30,7 +23,10 @@ public class NodeQueue {
     // I.S. : data tidak null, prioritas, urutanDaftar, dan waktuDaftarMillis terdefinisi
     // F.S. : NodeQueue terbentuk lengkap dengan next bernilai null
     public NodeQueue(Member data, int prioritas, long urutanDaftar, long waktuDaftarMillis) {
-        this.data = Objects.requireNonNull(data, "Member tidak boleh null");
+        if (data == null) {
+            throw new IllegalArgumentException("Member tidak boleh null");
+        }
+        this.data = data;
         this.prioritas = prioritas;
         this.urutanDaftar = urutanDaftar;
         this.waktuDaftarMillis = waktuDaftarMillis;
@@ -62,9 +58,17 @@ public class NodeQueue {
     }
 
     // I.S. : node terdefinisi
-    // F.S. : mengembalikan string waktu pendaftaran terformat HH:mm:ss
+    // F.S. : mengembalikan string waktu pendaftaran terformat HH:mm:ss (WIB)
     public String getWaktuDaftarFormatted() {
-        return FORMAT_WAKTU.format(Instant.ofEpochMilli(waktuDaftarMillis));
+        long totalDetik = (waktuDaftarMillis + 7L * 3600L * 1000L) / 1000L;
+        long detikDalamHari = totalDetik % 86400L;
+        if (detikDalamHari < 0) {
+            detikDalamHari += 86400L;
+        }
+        int jam = (int) (detikDalamHari / 3600L);
+        int menit = (int) ((detikDalamHari % 3600L) / 60L);
+        int detik = (int) (detikDalamHari % 60L);
+        return String.format("%02d:%02d:%02d", jam, menit, detik);
     }
 
     // I.S. : node terdefinisi
@@ -79,6 +83,8 @@ public class NodeQueue {
         this.next = next;
     }
 
+    // I.S. : node terdefinisi
+    // F.S. : mengembalikan representasi teks node antrean
     @Override
     public String toString() {
         return String.format("[%s] %s (Paket: %s, Prioritas: %d, Urutan: #%d, Daftar: %s)",

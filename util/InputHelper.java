@@ -118,14 +118,20 @@ public class InputHelper {
         }
     }
 
+    // I.S. : -
+    // F.S. : mencetak garis pemisah tebal sepanjang LEBAR_GARIS
     public static void cetakGaris() {
         cetakGaris(LEBAR_GARIS, '=');
     }
 
+    // I.S. : -
+    // F.S. : mencetak garis pemisah tipis sepanjang LEBAR_GARIS
     public static void cetakGarisTipis() {
         cetakGaris(LEBAR_GARIS, '-');
     }
 
+    // I.S. : panjang >= 0 dan karakter terdefinisi
+    // F.S. : mencetak baris berisi karakter sebanyak panjang
     public static void cetakGaris(int panjang, char karakter) {
         StringBuilder sb = new StringBuilder(panjang);
         for (int i = 0; i < panjang; i++) {
@@ -134,6 +140,8 @@ public class InputHelper {
         System.out.println(sb.toString());
     }
 
+    // I.S. : judul terdefinisi
+    // F.S. : mencetak judul diapit dua garis tebal
     public static void cetakHeader(String judul) {
         System.out.println();
         cetakGaris();
@@ -141,19 +149,27 @@ public class InputHelper {
         cetakGaris();
     }
 
+    // I.S. : judul terdefinisi
+    // F.S. : mencetak sub-judul dengan format "--- judul ---"
     public static void cetakSubHeader(String judul) {
         System.out.println();
         System.out.println("--- " + judul + " ---");
     }
 
+    // I.S. : pesan terdefinisi
+    // F.S. : mencetak pesan berawalan [INFO]
     public static void cetakInfo(String pesan) {
         System.out.println("[INFO] " + pesan);
     }
 
+    // I.S. : pesan terdefinisi
+    // F.S. : mencetak pesan berawalan [SUKSES]
     public static void cetakSukses(String pesan) {
         System.out.println("[SUKSES] " + pesan);
     }
 
+    // I.S. : pesan terdefinisi
+    // F.S. : mencetak pesan berawalan [ERROR]
     public static void cetakError(String pesan) {
         System.out.println("[ERROR] " + pesan);
     }
